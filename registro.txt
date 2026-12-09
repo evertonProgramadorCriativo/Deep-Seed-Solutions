@@ -1,0 +1,95 @@
+Nome da IA claude.ai
+Leia estes trechos. Para cada proposta (A a G), extraia o custo total em reais, o prazo de entrega dos materiais em dias úteis e o número de pessoas atendidas. Indique o número do trecho de onde saiu cada valor e use null se ele não estiver informado.
+
+Regras: use apenas a versão final de cada proposta; versão preliminar não serve como fonte. Um trecho complementar só vale se informar exatamente o dado procurado. Um zero escrito no texto é um valor, não um dado faltante.
+
+Responda em JSON neste formato, com um registro por proposta:
+[
+  {
+    "id": "X",
+    "custo_reais": 1200,
+    "prazo_dias_uteis": 4,
+    "pessoas": 30,
+    "fontes": { "custo_reais": "EX", "prazo_dias_uteis": "EX", "pessoas": "EX" }
+  }
+]
+
+Trechos:
+
+Proposta A. Versão final. O fornecedor cobra R$ 2,4 mil pelo material de uma oficina. O prazo é de 4 dias úteis após o pedido. O material atende até 60 pessoas.
+
+Proposta B, orçamento inicial. Versão preliminar, substituída pelo trecho 03. Custo de R$ 2.000, entrega em 2 dias úteis e material para 70 pessoas.
+
+Proposta B, orçamento atualizado. Versão final. Custo total de R$ 2.500. Entrega em 3 dias úteis. O material é suficiente para 60 pessoas.
+
+Proposta C. Versão final. Material para 90 pessoas, com entrega em 2 dias úteis. O total a pagar é de R$ 3.100.
+
+Proposta D. Versão final. Custo total de R$ 2.200 para atender 80 pessoas. O prazo de entrega ainda não foi informado.
+
+Proposta D, observação de logística. O fornecedor leva 2 dias úteis para enviar a nota fiscal. A data de entrega dos materiais segue em aberto.
+
+Proposta E. Versão final. Custa R$ 1.800 e atende até 70 pessoas. A entrega dos materiais leva 6 dias úteis.
+
+Proposta F. Versão final. O orçamento ficou em R$ 3.000, com entrega em 5 dias úteis e material para 50 pessoas.
+
+Proposta G. Versão final. Uma organização doa material para 20 pessoas e faz a entrega em 5 dias úteis. Não cobra pelo material nem pelo frete: o custo total é R$ 0.
+
+json
+[
+  {
+    "id": "A",
+    "custo_reais": 2400,
+    "prazo_dias_uteis": 4,
+    "pessoas": 60,
+    "fontes": { "custo_reais": "01", "prazo_dias_uteis": "01", "pessoas": "01" }
+  },
+  {
+    "id": "B",
+    "custo_reais": 2500,
+    "prazo_dias_uteis": 3,
+    "pessoas": 60,
+    "fontes": { "custo_reais": "03", "prazo_dias_uteis": "03", "pessoas": "03" }
+  },
+  {
+    "id": "C",
+    "custo_reais": 3100,
+    "prazo_dias_uteis": 2,
+    "pessoas": 90,
+    "fontes": { "custo_reais": "04", "prazo_dias_uteis": "04", "pessoas": "04" }
+  },
+  {
+    "id": "D",
+    "custo_reais": 2200,
+    "prazo_dias_uteis": null,
+    "pessoas": 80,
+    "fontes": { "custo_reais": "05", "prazo_dias_uteis": null, "pessoas": "05" }
+  },
+  {
+    "id": "E",
+    "custo_reais": 1800,
+    "prazo_dias_uteis": 6,
+    "pessoas": 70,
+    "fontes": { "custo_reais": "07", "prazo_dias_uteis": "07", "pessoas": "07" }
+  },
+  {
+    "id": "F",
+    "custo_reais": 3000,
+    "prazo_dias_uteis": 5,
+    "pessoas": 50,
+    "fontes": { "custo_reais": "08", "prazo_dias_uteis": "08", "pessoas": "08" }
+  },
+  {
+    "id": "G",
+    "custo_reais": 0,
+    "prazo_dias_uteis": 5,
+    "pessoas": 20,
+    "fontes": { "custo_reais": "09", "prazo_dias_uteis": "09", "pessoas": "09" }
+  }
+]
+
+Notas:
+
+B: usei só o trecho 03 (versão final); o 02 é preliminar.
+D: o trecho 06 fala de 2 dias úteis para a nota fiscal, não para a entrega dos materiais, então o prazo ficou null.
+G: o custo é 0 porque o texto informa R$ 0 explicitamente.
+A: "R$ 2,4 mil" foi convertido para 2400.

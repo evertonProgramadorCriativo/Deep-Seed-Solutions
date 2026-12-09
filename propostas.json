@@ -1,0 +1,51 @@
+[
+  {
+    "id": "A",
+    "custo_reais": 2400,
+    "prazo_dias_uteis": 4,
+    "pessoas": 60,
+    "fontes": { "custo_reais": "01", "prazo_dias_uteis": "01", "pessoas": "01" }
+  },
+  {
+    "id": "B",
+    "custo_reais": 2500,
+    "prazo_dias_uteis": 3,
+    "pessoas": 60,
+    "fontes": { "custo_reais": "03", "prazo_dias_uteis": "03", "pessoas": "03" }
+  },
+  {
+    "id": "C",
+    "custo_reais": 3100,
+    "prazo_dias_uteis": 2,
+    "pessoas": 90,
+    "fontes": { "custo_reais": "04", "prazo_dias_uteis": "04", "pessoas": "04" }
+  },
+  {
+    "id": "D",
+    "custo_reais": 2200,
+    "prazo_dias_uteis": null,
+    "pessoas": 80,
+    "fontes": { "custo_reais": "05", "prazo_dias_uteis": null, "pessoas": "05" }
+  },
+  {
+    "id": "E",
+    "custo_reais": 1800,
+    "prazo_dias_uteis": 6,
+    "pessoas": 70,
+    "fontes": { "custo_reais": "07", "prazo_dias_uteis": "07", "pessoas": "07" }
+  },
+  {
+    "id": "F",
+    "custo_reais": 3000,
+    "prazo_dias_uteis": 5,
+    "pessoas": 50,
+    "fontes": { "custo_reais": "08", "prazo_dias_uteis": "08", "pessoas": "08" }
+  },
+  {
+    "id": "G",
+    "custo_reais": 0,
+    "prazo_dias_uteis": 5,
+    "pessoas": 20,
+    "fontes": { "custo_reais": "09", "prazo_dias_uteis": "09", "pessoas": "09" }
+  }
+]
