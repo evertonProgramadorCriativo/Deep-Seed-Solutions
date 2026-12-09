@@ -12,8 +12,16 @@ def carregar_propostas():
 
 
 def main():
+    # carregar as propostas do arquivo JSON
     propostas = carregar_propostas()
+    print(" ")
     print(f"{len(propostas)} propostas lidas")
-
-
+    print(" ")
+    # imprimir as propostas em tabela
+    for proposta in propostas:
+        print(
+            f"{proposta['id']} | {proposta['custo_reais']} | "
+            f"{proposta['prazo_dias_uteis']} | {proposta['pessoas']}"
+        )
+    print(" ")
 main()
