@@ -7,6 +7,7 @@ import {
   Routes,
 } from "react-router-dom";
 import Cadastro from "./Cadastro";
+import Classificacao from "./Classificacao";
 import ListaPropostas from "./ListaPropostas";
 import Login from "./Login";
 import NovaProposta from "./NovaProposta";
@@ -277,7 +278,9 @@ function App() {
                   papeisPermitidos={PAPEIS_TODOS}
                   titulo="Classificação"
                   descricao="Aqui ficará a fila de propostas aprovadas e eliminadas."
-                />
+                >
+                  <Classificacao />
+                </PaginaRestrita>
               }
             />
             <Route

@@ -162,6 +162,15 @@ main {
   margin-bottom: 0;
 }
 
+.classificacao-secao {
+  margin-top: 2rem;
+}
+
+.classificacao-secao h2 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.25rem, 3vw, 1.8rem);
+}
+
 .sobretitulo {
   color: #176b58;
   font-size: 0.85rem;

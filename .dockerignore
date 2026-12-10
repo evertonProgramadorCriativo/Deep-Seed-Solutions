@@ -1,0 +1,7 @@
+**
+!classificar.py
+!sistema-propostas/
+!sistema-propostas/api/
+!sistema-propostas/api/Dockerfile
+!sistema-propostas/api/requirements.txt
+!sistema-propostas/api/app.py

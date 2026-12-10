@@ -27,9 +27,11 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 - `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
 - `http://localhost:5173/login`: formulário conectado à rota `POST /login`.
 - `http://localhost:5173/propostas`: lista carregada pela API a partir do PostgreSQL.
+- `http://localhost:5173/classificacao`: classificação das propostas do PostgreSQL.
 - `http://localhost:5173/propostas/nova`: formulário conectado à rota `POST /propostas`.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
 - `http://localhost:3000/propostas`: lista de propostas em JSON.
+- `http://localhost:3000/classificacao`: fila de aprovadas, eliminadas e motivos em JSON.
 - A porta `5432` fica disponível para o PostgreSQL.
 
 Com os serviços ativos, a resposta de saúde deve incluir `"banco": "conectado"`.
@@ -74,6 +76,21 @@ A página chama essa rota, mostra o estado de carregamento e então exibe os
 dados recebidos. Os registros A a G são inseridos pelo `database/init.sql`;
 para incluí-los num banco já existente, aplique o arquivo conforme a seção
 “Aplicar o esquema num banco já inicializado” abaixo.
+
+#### Classificar propostas
+
+1. Selecione o método `GET`.
+2. Informe `http://localhost:3000/classificacao`.
+3. Clique em **Send**. Não é necessário enviar um body.
+
+A resposta inclui os limites atuais da tabela `configuracoes`, a fila aprovada
+e as propostas eliminadas com os motivos. Com os dados de demonstração e os
+limites padrão, A, B, F e G ficam aprovadas (nessa ordem); C, D e E são
+eliminadas. A proposta D é eliminada porque não tem prazo informado.
+
+Na interface, entre com qualquer perfil e abra
+`http://localhost:5173/classificacao`. Ela apresenta as mesmas filas em tabelas.
+O endpoint reutiliza as regras de `classificar.py`; os limites vêm do banco.
 
 #### Cadastrar uma proposta
 
@@ -224,17 +241,17 @@ as rotas da API ainda não aplicam autorização por papel.
 - `admin`: as opções do perfil comum e nova proposta.
 - `super_admin`: as opções de admin, usuários e configurações.
 
-Para conferir a lista, entre com qualquer perfil e abra
+Para conferir a lista de propostas, entre com qualquer perfil e abra
 `http://localhost:5173/propostas`. A API consulta a tabela `propostas`, ordena
 os registros pelo código e devolve JSON. O front percorre a resposta e formata
 os valores para a tabela; o prazo ausente da proposta D aparece como “Não
 informado”. Esta rota ainda não exige autenticação.
 
-As demais páginas dessas áreas ainda são indicativas. O front mostra “Sem
+A classificação e a criação de propostas usam dados do banco. As páginas de
+gráficos, usuários e configurações ainda são indicativas. O front mostra “Sem
 permissão” quando o perfil não pode abrir uma rota, mas essa verificação é
-apenas visual: alterar o `localStorage` pode contorná-la. Não use como controle
-de segurança; a API ainda não aplica permissões, inclusive na criação de
-propostas.
+apenas visual: alterar o `localStorage` pode contorná-la. A API ainda não aplica
+permissões, inclusive nas rotas de propostas e classificação.
 
 ### Aplicar o esquema num banco já inicializado
 

@@ -18,7 +18,11 @@ def carregar_propostas():
         return json.load(arquivo)
 
 # excluir propostas que estão vazias ou incompletas
-def motivos_de_exclusao(proposta):
+def motivos_de_exclusao(
+    proposta,
+    limite_custo=LIMITE_CUSTO,
+    limite_prazo=LIMITE_PRAZO,
+):
     motivos = []  # lista vazia de motivos de exclusão
 
     # verificar se algum campo está vazio
@@ -33,27 +37,31 @@ def motivos_de_exclusao(proposta):
         return motivos
 
     # Se o custo está acima do limite , adicionar o motivo à lista de motivos
-    if proposta["custo_reais"] > LIMITE_CUSTO:
+    if proposta["custo_reais"] > limite_custo:
         motivos.append(
-            f"custo acima do limite ({proposta['custo_reais']} > {LIMITE_CUSTO})"
+            f"custo acima do limite ({proposta['custo_reais']} > {limite_custo})"
         )
 
     # Se o prazo está acima do limite ,adicionar o motivo à lista de motivos
-    if proposta["prazo_dias_uteis"] > LIMITE_PRAZO:
+    if proposta["prazo_dias_uteis"] > limite_prazo:
         motivos.append(
-            f"prazo acima do limite ({proposta['prazo_dias_uteis']} > {LIMITE_PRAZO})"
+            f"prazo acima do limite ({proposta['prazo_dias_uteis']} > {limite_prazo})"
         )    
 
     return motivos    
 
 # separar as propostas em aprovadas e eliminadas
-def separar(propostas):
+def separar(
+    propostas,
+    limite_custo=LIMITE_CUSTO,
+    limite_prazo=LIMITE_PRAZO,
+):
     aprovadas = []
     eliminadas = []
 
     # lendo todas as propostas, separando as aprovadas das eliminadas
     for proposta in propostas:
-        motivos = motivos_de_exclusao(proposta)
+        motivos = motivos_de_exclusao(proposta, limite_custo, limite_prazo)
 
         if not motivos:
             aprovadas.append(proposta)
@@ -99,4 +107,7 @@ def main():
     aprovadas, eliminadas = separar(propostas)
     aprovadas = ordenar(aprovadas)
     imprimir(aprovadas, eliminadas)
-main()
+
+
+if __name__ == "__main__":
+    main()

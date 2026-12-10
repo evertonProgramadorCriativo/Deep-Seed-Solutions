@@ -5,6 +5,7 @@ import bcrypt
 import psycopg
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from classificar import ordenar, separar
 from psycopg.rows import dict_row
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -101,6 +102,18 @@ class PropostaCriada(PropostaPublica):
     id: int
 
 
+class PropostaEliminada(BaseModel):
+    proposta: PropostaPublica
+    motivos: list[str]
+
+
+class ResultadoClassificacao(BaseModel):
+    limite_custo: Decimal
+    limite_prazo: int
+    aprovadas: list[PropostaPublica]
+    eliminadas: list[PropostaEliminada]
+
+
 @app.get("/saude")
 def verificar_saude():
     try:
@@ -134,6 +147,80 @@ def listar_propostas():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Banco de dados indisponível.",
         ) from erro
+
+
+@app.get("/classificacao", response_model=ResultadoClassificacao)
+def classificar_propostas():
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT limite_custo, limite_prazo
+                    FROM configuracoes
+                    WHERE id = 1
+                    """
+                )
+                configuracao = cursor.fetchone()
+                if configuracao is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                        detail="Configuração de limites não encontrada.",
+                    )
+
+                cursor.execute(
+                    """
+                    SELECT codigo, fornecedor, custo_reais,
+                           prazo_dias_uteis, pessoas
+                    FROM propostas
+                    ORDER BY codigo
+                    """
+                )
+                registros = cursor.fetchall()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    propostas = [
+        {
+            "id": registro["codigo"],
+            "fornecedor": registro["fornecedor"],
+            "custo_reais": registro["custo_reais"],
+            "prazo_dias_uteis": registro["prazo_dias_uteis"],
+            "pessoas": registro["pessoas"],
+        }
+        for registro in registros
+    ]
+    aprovadas, eliminadas = separar(
+        propostas,
+        limite_custo=configuracao["limite_custo"],
+        limite_prazo=configuracao["limite_prazo"],
+    )
+    aprovadas = ordenar(aprovadas)
+
+    def serializar_proposta(proposta):
+        return {
+            "codigo": proposta["id"],
+            "fornecedor": proposta["fornecedor"],
+            "custo_reais": proposta["custo_reais"],
+            "prazo_dias_uteis": proposta["prazo_dias_uteis"],
+            "pessoas": proposta["pessoas"],
+        }
+
+    return {
+        "limite_custo": configuracao["limite_custo"],
+        "limite_prazo": configuracao["limite_prazo"],
+        "aprovadas": [serializar_proposta(proposta) for proposta in aprovadas],
+        "eliminadas": [
+            {
+                "proposta": serializar_proposta(item["proposta"]),
+                "motivos": item["motivos"],
+            }
+            for item in eliminadas
+        ],
+    }
 
 
 @app.post(
