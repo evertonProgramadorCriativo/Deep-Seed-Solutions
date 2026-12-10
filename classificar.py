@@ -62,19 +62,27 @@ def separar(propostas):
 
     return aprovadas, eliminadas
 
+# 1º critério (-p["pessoas"]): O sinal de menos inverte os números para que o maior número de pessoas fique no topo (ex: -90 vem antes de -60).
+
+# 2º critério (p["custo_reais"]): Se empatar em pessoas, vence o menor custo.
+
+ #3º critério (p["id"]): Se empatar nos dois primeiros, ordena por ordem alfabética (A → Z).
+def ordenar(aprovadas):
+
+    return sorted(
+        aprovadas,
+        key=lambda p: (-p["pessoas"], p["custo_reais"], p["id"]),
+    )
 def main():
     propostas = carregar_propostas()
-    # separar as propostas em aprovadas e eliminadas , são duas listas Arrays
     aprovadas, eliminadas = separar(propostas)
-    print(" ")
+    aprovadas = ordenar(aprovadas)
+
     print("Aprovadas:")
-    print(" ")
-    # listar as propostas aprovadas
     for proposta in aprovadas:
-        print(" ", proposta["id"])
+        print(" ", proposta["id"], proposta["pessoas"], proposta["custo_reais"])
 
     print("Eliminadas:")
-    print(" ")
     for item in eliminadas:
         print(" ", item["proposta"]["id"], item["motivos"])
 main()
