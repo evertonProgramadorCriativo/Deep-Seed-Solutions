@@ -13,7 +13,7 @@ app = FastAPI(title="Sistema de propostas")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],
 )
 DATABASE_URL = os.environ["DATABASE_URL"]
@@ -206,6 +206,36 @@ def atualizar_proposta(proposta_id: int, dados: DadosEdicaoProposta):
                         dados.pessoas,
                         proposta_id,
                     ),
+                )
+                proposta = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    if proposta is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Proposta não encontrada.",
+        )
+
+    return proposta
+
+
+@app.delete("/propostas/{proposta_id}", response_model=PropostaPublica)
+def excluir_proposta(proposta_id: int):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    DELETE FROM propostas
+                    WHERE id = %s
+                    RETURNING id, codigo, fornecedor, custo_reais,
+                              prazo_dias_uteis, pessoas
+                    """,
+                    (proposta_id,),
                 )
                 proposta = cursor.fetchone()
     except psycopg.OperationalError as erro:
