@@ -1,11 +1,15 @@
 import os
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import bcrypt
+import jwt
 import psycopg
-from fastapi import FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from classificar import ordenar, separar
+from jwt.exceptions import InvalidTokenError
 from psycopg.rows import dict_row
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -14,9 +18,15 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 DATABASE_URL = os.environ["DATABASE_URL"]
+JWT_SECRET = os.environ["JWT_SECRET"]
+if len(JWT_SECRET.encode("utf-8")) < 32:
+    raise RuntimeError("JWT_SECRET deve conter pelo menos 32 bytes.")
+
+TOKEN_VALIDO_POR = timedelta(hours=8)
+esquema_bearer = HTTPBearer(auto_error=False)
 
 
 def validar_tamanho_senha(valor: str) -> str:
@@ -59,6 +69,12 @@ class UsuarioCriado(BaseModel):
     nome: str
     email: EmailStr
     papel: str
+
+
+class SessaoAutenticada(BaseModel):
+    access_token: str
+    token_type: str
+    usuario: UsuarioCriado
 
 
 class PropostaPublica(BaseModel):
@@ -128,6 +144,89 @@ class ResultadoClassificacao(BaseModel):
     eliminadas: list[PropostaEliminada]
 
 
+def criar_token_acesso(usuario_id: int) -> str:
+    payload = {
+        "sub": str(usuario_id),
+        "exp": datetime.now(timezone.utc) + TOKEN_VALIDO_POR,
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+
+
+def erro_autenticacao() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Autenticação necessária ou token inválido.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def obter_usuario_atual(
+    credenciais: HTTPAuthorizationCredentials | None = Depends(esquema_bearer),
+) -> UsuarioCriado:
+    if credenciais is None or credenciais.scheme.lower() != "bearer":
+        raise erro_autenticacao()
+
+    try:
+        payload = jwt.decode(
+            credenciais.credentials,
+            JWT_SECRET,
+            algorithms=["HS256"],
+        )
+        identificador = payload.get("sub")
+        if not isinstance(identificador, str):
+            raise InvalidTokenError("Identificador de usuário inválido.")
+        usuario_id = int(identificador)
+        if usuario_id <= 0:
+            raise InvalidTokenError("Identificador de usuário inválido.")
+    except (InvalidTokenError, TypeError, ValueError) as erro:
+        raise erro_autenticacao() from erro
+
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, nome, email, papel
+                    FROM usuarios
+                    WHERE id = %s
+                    """,
+                    (usuario_id,),
+                )
+                usuario = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    if usuario is None:
+        raise erro_autenticacao()
+
+    return UsuarioCriado(**usuario)
+
+
+def exigir_admin(
+    usuario: UsuarioCriado = Depends(obter_usuario_atual),
+) -> UsuarioCriado:
+    if usuario.papel not in {"admin", "super_admin"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ação permitida somente para admin ou super admin.",
+        )
+    return usuario
+
+
+def exigir_super_admin(
+    usuario: UsuarioCriado = Depends(obter_usuario_atual),
+) -> UsuarioCriado:
+    if usuario.papel != "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ação permitida somente para super admin.",
+        )
+    return usuario
+
+
 @app.get("/saude")
 def verificar_saude():
     try:
@@ -143,7 +242,9 @@ def verificar_saude():
 
 
 @app.get("/configuracoes", response_model=ConfiguracaoPublica)
-def buscar_configuracoes():
+def buscar_configuracoes(
+    _usuario: UsuarioCriado = Depends(exigir_super_admin),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -171,7 +272,10 @@ def buscar_configuracoes():
 
 
 @app.put("/configuracoes", response_model=ConfiguracaoPublica)
-def atualizar_configuracoes(dados: DadosConfiguracao):
+def atualizar_configuracoes(
+    dados: DadosConfiguracao,
+    _usuario: UsuarioCriado = Depends(exigir_super_admin),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -202,7 +306,9 @@ def atualizar_configuracoes(dados: DadosConfiguracao):
 
 
 @app.get("/propostas", response_model=list[PropostaPublica])
-def listar_propostas():
+def listar_propostas(
+    _usuario: UsuarioCriado = Depends(obter_usuario_atual),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -223,7 +329,10 @@ def listar_propostas():
 
 
 @app.get("/propostas/{proposta_id}", response_model=PropostaPublica)
-def buscar_proposta(proposta_id: int):
+def buscar_proposta(
+    proposta_id: int,
+    _usuario: UsuarioCriado = Depends(obter_usuario_atual),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -253,7 +362,11 @@ def buscar_proposta(proposta_id: int):
 
 
 @app.put("/propostas/{proposta_id}", response_model=PropostaPublica)
-def atualizar_proposta(proposta_id: int, dados: DadosEdicaoProposta):
+def atualizar_proposta(
+    proposta_id: int,
+    dados: DadosEdicaoProposta,
+    _usuario: UsuarioCriado = Depends(exigir_admin),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -293,7 +406,10 @@ def atualizar_proposta(proposta_id: int, dados: DadosEdicaoProposta):
 
 
 @app.delete("/propostas/{proposta_id}", response_model=PropostaPublica)
-def excluir_proposta(proposta_id: int):
+def excluir_proposta(
+    proposta_id: int,
+    _usuario: UsuarioCriado = Depends(exigir_admin),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -323,7 +439,9 @@ def excluir_proposta(proposta_id: int):
 
 
 @app.get("/classificacao", response_model=ResultadoClassificacao)
-def classificar_propostas():
+def classificar_propostas(
+    _usuario: UsuarioCriado = Depends(obter_usuario_atual),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -403,7 +521,10 @@ def classificar_propostas():
     status_code=status.HTTP_201_CREATED,
     response_model=PropostaPublica,
 )
-def criar_proposta(dados: DadosProposta):
+def criar_proposta(
+    dados: DadosProposta,
+    _usuario: UsuarioCriado = Depends(exigir_admin),
+):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
             with conexao.cursor(row_factory=dict_row) as cursor:
@@ -473,7 +594,7 @@ def cadastrar_usuario(dados: DadosCadastro):
         ) from erro
 
 
-@app.post("/login", response_model=UsuarioCriado)
+@app.post("/login", response_model=SessaoAutenticada)
 def autenticar_usuario(dados: DadosLogin):
     try:
         with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
@@ -504,8 +625,12 @@ def autenticar_usuario(dados: DadosLogin):
         )
 
     return {
-        "id": usuario["id"],
-        "nome": usuario["nome"],
-        "email": usuario["email"],
-        "papel": usuario["papel"],
+        "access_token": criar_token_acesso(usuario["id"]),
+        "token_type": "bearer",
+        "usuario": {
+            "id": usuario["id"],
+            "nome": usuario["nome"],
+            "email": usuario["email"],
+            "papel": usuario["papel"],
+        },
     }
