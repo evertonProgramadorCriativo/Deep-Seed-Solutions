@@ -5,4 +5,4 @@ app = FastAPI(title="Sistema de propostas")
 
 @app.get("/saude")
 def verificar_saude():
-    return {"status": "ok", "servico": "api"}
+    return {"status": "ok funcional", "servico": "api"}
