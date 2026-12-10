@@ -32,12 +32,16 @@ body {
 }
 
 .cabecalho {
+  gap: 1rem;
+  flex-wrap: wrap;
   border-bottom: 1px solid #e3eaf3;
 }
 
 nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 1rem;
 }
 
@@ -61,6 +65,15 @@ nav {
 
 .texto-navegacao {
   color: #52647d;
+  font-size: 0.9rem;
+}
+
+.papel-usuario {
+  display: inline-block;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  background: #eaf6ef;
+  color: #176b42;
   font-size: 0.9rem;
 }
 

@@ -113,6 +113,17 @@ Após o login, o front guarda apenas os dados públicos do usuário no
 `localStorage` e mostra o nome na tela inicial. Isso é apenas uma demonstração:
 sem token, não protege a API nem comprova a identidade em outras requisições.
 
+### Menu conforme o perfil
+
+- `comum`: propostas, classificação e gráficos.
+- `admin`: as opções do perfil comum e nova proposta.
+- `super_admin`: as opções de admin, usuários e configurações.
+
+As páginas dessas áreas ainda são indicativas. O front mostra “Sem permissão”
+quando o perfil não pode abrir uma rota, mas essa verificação é apenas visual:
+alterar o `localStorage` pode contorná-la. Não use como controle de segurança;
+a API ainda não aplica permissões.
+
 ### Aplicar o esquema num banco já inicializado
 
 O PostgreSQL executa `database/init.sql` automaticamente apenas quando o volume

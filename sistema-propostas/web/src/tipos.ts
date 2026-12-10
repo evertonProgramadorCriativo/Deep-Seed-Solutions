@@ -1,9 +1,15 @@
+export type Papel = "comum" | "admin" | "super_admin";
+
 export type Usuario = {
   id: number;
   nome: string;
   email: string;
-  papel: string;
+  papel: Papel;
 };
+
+function ehPapel(valor: unknown): valor is Papel {
+  return valor === "comum" || valor === "admin" || valor === "super_admin";
+}
 
 export function ehUsuario(valor: unknown): valor is Usuario {
   if (typeof valor !== "object" || valor === null) {
@@ -18,6 +24,6 @@ export function ehUsuario(valor: unknown): valor is Usuario {
     "email" in valor &&
     typeof valor.email === "string" &&
     "papel" in valor &&
-    typeof valor.papel === "string"
+    ehPapel(valor.papel)
   );
 }
