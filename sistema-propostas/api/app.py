@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 
 import bcrypt
 import psycopg
@@ -59,6 +60,14 @@ class UsuarioCriado(BaseModel):
     papel: str
 
 
+class PropostaPublica(BaseModel):
+    codigo: str
+    fornecedor: str
+    custo_reais: Decimal | None
+    prazo_dias_uteis: int | None
+    pessoas: int | None
+
+
 @app.get("/saude")
 def verificar_saude():
     try:
@@ -71,6 +80,27 @@ def verificar_saude():
         ) from erro
 
     return {"status": "ok funcional", "servico": "api", "banco": "conectado"}
+
+
+@app.get("/propostas", response_model=list[PropostaPublica])
+def listar_propostas():
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT codigo, fornecedor, custo_reais,
+                           prazo_dias_uteis, pessoas
+                    FROM propostas
+                    ORDER BY codigo
+                    """
+                )
+                return cursor.fetchall()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
 
 
 @app.post(

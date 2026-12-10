@@ -32,3 +32,20 @@ CREATE TABLE IF NOT EXISTS configuracoes (
 INSERT INTO configuracoes (id)
 VALUES (1)
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO propostas (
+    codigo,
+    fornecedor,
+    custo_reais,
+    prazo_dias_uteis,
+    pessoas
+)
+VALUES
+    ('A', 'Fornecedor 01', 2400, 4, 60),
+    ('B', 'Fornecedor 03', 2500, 3, 60),
+    ('C', 'Fornecedor 04', 3100, 2, 90),
+    ('D', 'Fornecedor 05', 2200, NULL, 80),
+    ('E', 'Fornecedor 07', 1800, 6, 70),
+    ('F', 'Fornecedor 08', 3000, 5, 50),
+    ('G', 'Fornecedor 09', 0, 5, 20)
+ON CONFLICT (codigo) DO NOTHING;

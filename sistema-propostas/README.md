@@ -26,8 +26,9 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 - `http://localhost:5173`: tela inicial.
 - `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
 - `http://localhost:5173/login`: formulário conectado à rota `POST /login`.
-- `http://localhost:5173/propostas`: lista de demonstração com dados escritos no front-end.
+- `http://localhost:5173/propostas`: lista carregada pela API a partir do PostgreSQL.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
+- `http://localhost:3000/propostas`: lista de propostas em JSON.
 - A porta `5432` fica disponível para o PostgreSQL.
 
 Com os serviços ativos, a resposta de saúde deve incluir `"banco": "conectado"`.
@@ -57,6 +58,21 @@ Resposta esperada: `200 OK`, indicando que a API está conectada ao banco:
   "banco": "conectado"
 }
 ```
+
+#### Listar propostas
+
+1. Selecione o método `GET`.
+2. Informe `http://localhost:3000/propostas`.
+3. Clique em **Send**. Não é necessário enviar um body.
+
+Resposta esperada: `200 OK` com as propostas do banco, ordenadas pelo código.
+Se nenhuma proposta estiver cadastrada, a resposta será uma lista vazia (`[]`).
+
+Na interface, entre com qualquer perfil e abra `http://localhost:5173/propostas`.
+A página chama essa rota, mostra o estado de carregamento e então exibe os
+dados recebidos. Os registros A a G são inseridos pelo `database/init.sql`;
+para incluí-los num banco já existente, aplique o arquivo conforme a seção
+“Aplicar o esquema num banco já inicializado” abaixo.
 
 #### Cadastrar um usuário
 
@@ -121,11 +137,10 @@ sem token, não protege a API nem comprova a identidade em outras requisições.
 - `super_admin`: as opções de admin, usuários e configurações.
 
 Para conferir a lista, entre com qualquer perfil e abra
-`http://localhost:5173/propostas`. A página mostra sete registros de exemplo
-(A a G), com custo, prazo e quantidade de pessoas. O componente percorre a
-lista fixa no front-end e formata os valores para a tabela; não faz chamada à
-API nem ao banco nesta etapa. O prazo ausente da proposta D aparece como “Não
-informado”.
+`http://localhost:5173/propostas`. A API consulta a tabela `propostas`, ordena
+os registros pelo código e devolve JSON. O front percorre a resposta e formata
+os valores para a tabela; o prazo ausente da proposta D aparece como “Não
+informado”. Esta rota ainda não exige autenticação.
 
 As demais páginas dessas áreas ainda são indicativas. O front mostra “Sem
 permissão” quando o perfil não pode abrir uma rota, mas essa verificação é
