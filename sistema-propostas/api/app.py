@@ -17,6 +17,12 @@ app.add_middleware(
 DATABASE_URL = os.environ["DATABASE_URL"]
 
 
+def validar_tamanho_senha(valor: str) -> str:
+    if len(valor.encode("utf-8")) > 72:
+        raise ValueError("A senha deve ter no máximo 72 bytes.")
+    return valor
+
+
 class DadosCadastro(BaseModel):
     nome: str = Field(min_length=1, max_length=200)
     email: EmailStr = Field(max_length=320)
@@ -33,9 +39,17 @@ class DadosCadastro(BaseModel):
     @field_validator("senha")
     @classmethod
     def validar_tamanho_senha(cls, valor: str) -> str:
-        if len(valor.encode("utf-8")) > 72:
-            raise ValueError("A senha deve ter no máximo 72 bytes.")
-        return valor
+        return validar_tamanho_senha(valor)
+
+
+class DadosLogin(BaseModel):
+    email: EmailStr = Field(max_length=320)
+    senha: str = Field(min_length=8)
+
+    @field_validator("senha")
+    @classmethod
+    def validar_tamanho_senha(cls, valor: str) -> str:
+        return validar_tamanho_senha(valor)
 
 
 class UsuarioCriado(BaseModel):
@@ -92,3 +106,41 @@ def cadastrar_usuario(dados: DadosCadastro):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Banco de dados indisponível.",
         ) from erro
+
+
+@app.post("/login", response_model=UsuarioCriado)
+def autenticar_usuario(dados: DadosLogin):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, nome, email, papel, senha_hash
+                    FROM usuarios
+                    WHERE email = %s
+                    """,
+                    (str(dados.email).lower(),),
+                )
+                usuario = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    senha_confere = usuario is not None and bcrypt.checkpw(
+        dados.senha.encode("utf-8"),
+        usuario["senha_hash"].encode("ascii"),
+    )
+    if not senha_confere:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="E-mail ou senha inválidos.",
+        )
+
+    return {
+        "id": usuario["id"],
+        "nome": usuario["nome"],
+        "email": usuario["email"],
+        "papel": usuario["papel"],
+    }

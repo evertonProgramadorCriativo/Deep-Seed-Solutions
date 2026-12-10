@@ -83,6 +83,31 @@ Respostas para conferir a validação:
 - Usar e-mail inválido ou senha com menos de 8 caracteres: `422` (dados inválidos).
 - Banco indisponível: `503 Service Unavailable`.
 
+#### Entrar com um usuário
+
+O login só funciona com um usuário que já foi cadastrado. Primeiro, teste
+`POST /cadastro` com um e-mail de teste novo e confirme o status `201 Created`.
+Depois:
+
+1. Crie outra requisição com o método `POST`.
+2. Informe `http://localhost:3000/login`.
+3. Em **Body** > **raw** > **JSON**, use exatamente o e-mail e a senha enviados
+   no cadastro:
+
+```json
+{
+  "email": "pessoa-teste-01@example.com",
+  "senha": "SenhaTeste123!"
+}
+```
+
+Credenciais corretas retornam `200 OK` com id, nome, e-mail e papel. Credenciais
+incorretas retornam `401 Unauthorized`. Esse retorno pode significar que o
+usuário não existe ou que a senha está errada; a API não distingue os casos.
+Os dados de exemplo deste README não criam uma conta automaticamente. Se o
+cadastro retornar `409 Conflict`, escolha um e-mail novo ou use a senha da conta
+já existente. Esta rota ainda não emite token nem protege outras rotas.
+
 ### Aplicar o esquema num banco já inicializado
 
 O PostgreSQL executa `database/init.sql` automaticamente apenas quando o volume
