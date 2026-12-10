@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { enviarPost } from "./api";
-import { ehUsuario, type Usuario } from "./tipos";
+import { ehSessao, type Sessao } from "./tipos";
 
 type LoginProps = {
-  aoEntrar: (usuario: Usuario) => void;
+  aoEntrar: (sessao: Sessao) => void;
 };
 
 function Login({ aoEntrar }: LoginProps) {
@@ -26,7 +26,7 @@ function Login({ aoEntrar }: LoginProps) {
         senha: String(dados.get("senha") ?? ""),
       });
 
-      if (!ehUsuario(resultado)) {
+      if (!ehSessao(resultado)) {
         throw new Error("A resposta da API não contém os dados esperados.");
       }
 

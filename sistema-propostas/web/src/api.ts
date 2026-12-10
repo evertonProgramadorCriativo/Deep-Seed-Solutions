@@ -1,4 +1,13 @@
 const API_ORIGIN = "http://localhost:3000";
+export const CHAVE_TOKEN = "token";
+
+function cabecalhos(comJson = false): HeadersInit {
+  const token = localStorage.getItem(CHAVE_TOKEN);
+  return {
+    ...(comJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 async function lerResposta(resposta: Response): Promise<unknown> {
   let resultado: unknown;
@@ -30,7 +39,9 @@ async function lerResposta(resposta: Response): Promise<unknown> {
 }
 
 export async function buscarGet(rota: string): Promise<unknown> {
-  const resposta = await fetch(`${API_ORIGIN}${rota}`);
+  const resposta = await fetch(`${API_ORIGIN}${rota}`, {
+    headers: cabecalhos(),
+  });
   return lerResposta(resposta);
 }
 
@@ -40,7 +51,7 @@ export async function enviarPost(
 ): Promise<unknown> {
   const resposta = await fetch(`${API_ORIGIN}${rota}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecalhos(true),
     body: JSON.stringify(dados),
   });
   return lerResposta(resposta);
@@ -52,8 +63,16 @@ export async function enviarPut(
 ): Promise<unknown> {
   const resposta = await fetch(`${API_ORIGIN}${rota}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecalhos(true),
     body: JSON.stringify(dados),
+  });
+  return lerResposta(resposta);
+}
+
+export async function enviarDelete(rota: string): Promise<unknown> {
+  const resposta = await fetch(`${API_ORIGIN}${rota}`, {
+    method: "DELETE",
+    headers: cabecalhos(),
   });
   return lerResposta(resposta);
 }

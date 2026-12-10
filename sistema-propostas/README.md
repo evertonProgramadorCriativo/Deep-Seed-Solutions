@@ -1,7 +1,7 @@
 # Sistema de propostas
 
-Projeto separado do classificador do desafio. A API será feita com Python e
-FastAPI; a interface usa React e TypeScript.
+Projeto separado do classificador do desafio. A API usa Python e FastAPI; a
+interface usa React e TypeScript.
 
 ## Estrutura inicial com Docker
 
@@ -26,13 +26,18 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 - `http://localhost:5173`: tela inicial.
 - `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
 - `http://localhost:5173/login`: formulário conectado à rota `POST /login`.
-- `http://localhost:5173/propostas`: lista carregada pela API a partir do PostgreSQL.
-- `http://localhost:5173/classificacao`: classificação das propostas do PostgreSQL.
+- `http://localhost:5173/propostas`: lista protegida, carregada do PostgreSQL após login.
+- `http://localhost:5173/classificacao`: classificação protegida das propostas.
+- `http://localhost:5173/graficos`: gráfico protegido com o total de propostas aprovadas e eliminadas.
 - `http://localhost:5173/propostas/nova`: formulário conectado à rota `POST /propostas`.
 - `http://localhost:5173/propostas/1/editar`: formulário de edição de proposta (troque `1` pelo ID exibido pela API).
+- `http://localhost:5173/usuarios`: lista e alteração dos papéis de usuários (super admin).
+- `http://localhost:5173/configuracoes`: tela para consultar e alterar os limites (super admin).
+- Na tabela de propostas, admin e super admin também podem excluir após confirmar a ação.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
-- `http://localhost:3000/propostas`: lista de propostas em JSON.
-- `http://localhost:3000/classificacao`: fila de aprovadas, eliminadas e motivos em JSON.
+- `http://localhost:3000/propostas`: lista protegida de propostas em JSON.
+- `http://localhost:3000/classificacao`: fila protegida de aprovadas, eliminadas e motivos.
+- `http://localhost:3000/usuarios`: lista protegida de usuários em JSON.
 - A porta `5432` fica disponível para o PostgreSQL.
 
 Com os serviços ativos, a resposta de saúde deve incluir `"banco": "conectado"`.
@@ -44,6 +49,12 @@ Antes, inicie os serviços na pasta `sistema-propostas`:
 ```powershell
 docker compose up -d
 ```
+
+As rotas de propostas, classificação, usuários e configurações exigem token.
+Faça login em `POST http://localhost:3000/login`, copie o campo `access_token`
+da resposta e, nas requisições protegidas, abra **Authorization**, escolha
+**Bearer Token** e cole o token. O token vale por 8 horas. O endpoint
+`/saude`, o cadastro e o login são públicos.
 
 No Postman, crie uma requisição para cada rota:
 
@@ -74,11 +85,11 @@ Cada item inclui o `id` interno do banco, além do código e dos dados da
 proposta. Use esse `id` nas rotas de consulta e edição. Se nenhuma proposta
 estiver cadastrada, a resposta será uma lista vazia (`[]`).
 
-Na interface, entre com qualquer perfil e abra `http://localhost:5173/propostas`.
-A página chama essa rota, mostra o estado de carregamento e então exibe os
-dados recebidos. Os registros A a G são inseridos pelo `database/init.sql`;
-para incluí-los num banco já existente, aplique o arquivo conforme a seção
-“Aplicar o esquema num banco já inicializado” abaixo.
+Na interface, entre com uma conta cadastrada e abra
+`http://localhost:5173/propostas`. O login guarda o token no navegador e a
+página o envia ao consultar a API. Os registros A a G são inseridos pelo
+`database/init.sql`. Para incluí-los num banco já existente, aplique o arquivo
+conforme a seção “Aplicar o esquema num banco já inicializado” abaixo.
 
 #### Classificar propostas
 
@@ -91,9 +102,60 @@ e as propostas eliminadas com os motivos. Com os dados de demonstração e os
 limites padrão, A, B, F e G ficam aprovadas (nessa ordem); C, D e E são
 eliminadas. A proposta D é eliminada porque não tem prazo informado.
 
-Na interface, entre com qualquer perfil e abra
+Na interface, entre com uma conta cadastrada e abra
 `http://localhost:5173/classificacao`. Ela apresenta as mesmas filas em tabelas.
 O endpoint reutiliza as regras de `classificar.py`; os limites vêm do banco.
+
+#### Gráfico de aprovadas e eliminadas
+
+Entre com uma conta cadastrada e abra `http://localhost:5173/graficos`. A tela
+consulta `GET /classificacao` e mostra, em barras, quantas propostas foram
+aprovadas e eliminadas. Com os dados e limites padrão, o resultado é 4
+aprovadas e 3 eliminadas. O resumo numérico acompanha o gráfico para facilitar
+a leitura.
+
+#### Consultar e alterar os limites
+
+1. Para consultar os valores atuais, selecione `GET` e informe
+   `http://localhost:3000/configuracoes`.
+2. Para alterá-los, selecione `PUT` para a mesma URL.
+3. Em **Body** > **raw** > **JSON**, envie os novos valores:
+
+```json
+{
+  "limite_custo": 3000,
+  "limite_prazo": 5
+}
+```
+
+Uma resposta `200 OK` mostra os limites salvos. Valores negativos ou formatos
+inválidos retornam `422`; sem token válido, a API retorna `401`, e um perfil
+que não seja super admin recebe `403`. Na interface, entre como super admin e
+abra `http://localhost:5173/configuracoes`; após salvar, confira a nova regra
+em `/classificacao`.
+
+#### Administrar usuários
+
+1. Para consultar as contas, selecione `GET` e informe
+   `http://localhost:3000/usuarios`.
+2. Para mudar o papel de uma conta, selecione `PUT` e informe
+   `http://localhost:3000/usuarios/ID/papel`, substituindo `ID` pelo id
+   retornado na lista.
+3. Em **Body** > **raw** > **JSON**, envie um dos papéis permitidos:
+
+```json
+{
+  "papel": "admin"
+}
+```
+
+As duas rotas exigem super admin. A resposta da alteração contém os dados
+públicos do usuário, sem a senha ou o hash. Sem token válido, recebe-se `401`;
+outro perfil recebe `403`; um id inexistente retorna `404`; papel inválido
+retorna `422`. A API retorna `409` se a alteração rebaixar o último super admin.
+Um super admin pode mudar o próprio papel se outro super admin permanecer.
+Na interface, entre como super admin e abra
+`http://localhost:5173/usuarios`; a lista permite alterar o papel pelo seletor.
 
 #### Cadastrar uma proposta
 
@@ -114,11 +176,13 @@ O endpoint reutiliza as regras de `classificar.py`; os limites vêm do banco.
 Uma criação válida retorna `201 Created` com os dados gravados. Códigos
 duplicados retornam `409 Conflict`; valores negativos ou formatos inválidos
 retornam `422`. `custo_reais`, `prazo_dias_uteis` e `pessoas` podem ser `null`
-quando não foram informados. Para testar no front, entre com perfil admin ou
-super admin e abra `http://localhost:5173/propostas/nova`; após salvar, acesse
-“Ver propostas” para conferir o registro.
+quando não foram informados. A rota exige token de admin ou super admin. Sem
+token válido, recebe-se `401`; perfil comum recebe `403`. Para testar no front,
+entre com perfil admin ou super admin e abra
+`http://localhost:5173/propostas/nova`; após salvar, acesse “Ver propostas”
+para conferir o registro.
 
-#### Consultar e editar uma proposta
+#### Consultar, editar e excluir uma proposta
 
 Use o `id` retornado por `GET /propostas` ou `POST /propostas`:
 
@@ -142,8 +206,15 @@ Use o `id` retornado por `GET /propostas` ou `POST /propostas`:
 Uma consulta ou atualização válida retorna `200 OK` com os dados atuais. Um ID
 que não existe retorna `404 Not Found`; valores negativos ou formatos inválidos
 retornam `422`. No front, entre com perfil admin ou super admin e use **Editar**
-na linha da proposta em `/propostas`. A página carrega os dados, permite alterar
-os campos e mantém o código somente para leitura.
+na linha da proposta em `/propostas`. Essas rotas exigem token de admin ou
+super admin. A página carrega os dados, permite alterar os campos e mantém o
+código somente para leitura.
+
+Para excluir pelo Postman, selecione `DELETE` e informe
+`http://localhost:3000/propostas/1`. A resposta `200 OK` contém os dados da
+proposta removida; um ID inexistente retorna `404 Not Found`. Na interface,
+use **Excluir** na linha desejada e confirme a caixa de diálogo. A ação não pode
+ser desfeita. A rota exige token de admin ou super admin.
 
 #### Cadastrar um usuário
 
@@ -190,16 +261,34 @@ Depois:
 }
 ```
 
-Credenciais corretas retornam `200 OK` com id, nome, e-mail e papel. Credenciais
-incorretas retornam `401 Unauthorized`. Esse retorno pode significar que o
-usuário não existe ou que a senha está errada; a API não distingue os casos.
+Credenciais corretas retornam `200 OK` com um token e os dados públicos do
+usuário:
+
+```json
+{
+  "access_token": "TOKEN_GERADO_PELA_API",
+  "token_type": "bearer",
+  "usuario": {
+    "id": 1,
+    "nome": "Pessoa de teste",
+    "email": "pessoa-teste-01@example.com",
+    "papel": "comum"
+  }
+}
+```
+
+Credenciais incorretas retornam `401 Unauthorized`. Esse retorno pode
+significar que o usuário não existe ou que a senha está errada; a API não
+distingue os casos.
 Os dados de exemplo deste README não criam uma conta automaticamente. Se o
 cadastro retornar `409 Conflict`, escolha um e-mail novo ou use a senha da conta
-já existente. Esta rota ainda não emite token nem protege outras rotas.
+já existente.
 
-Após o login, o front guarda apenas os dados públicos do usuário no
-`localStorage` e mostra o nome na tela inicial. Isso é apenas uma demonstração:
-sem token, não protege a API nem comprova a identidade em outras requisições.
+Após o login, o front guarda os dados públicos do usuário e o token no
+`localStorage`, e envia o token como `Authorization: Bearer` nas chamadas
+protegidas. O armazenamento no navegador é adequado apenas para este projeto
+de estudo; uma aplicação de produção precisa avaliar um fluxo de sessão mais
+seguro.
 
 ### Contas locais para testar os perfis
 
@@ -212,7 +301,8 @@ Estas contas de demonstração foram criadas na base local:
 
 Abra `sistema-propostas/.env` para consultar as senhas aleatórias. O `.env` é
 ignorado pelo Git; as senhas não são publicadas neste README. Use essas contas
-somente no ambiente local de demonstração.
+somente no ambiente local de demonstração. As rotas protegidas verificam o
+papel atual no banco em cada requisição.
 
 Se apagar o volume do banco com `docker compose down -v`, as contas também serão
 apagadas. Cadastre-as novamente pela rota `POST /cadastro`, consultando as
@@ -262,27 +352,25 @@ WHERE email = 'admin.novo@example.com';
 ```
 
 Use a senha que foi digitada no passo de geração para entrar. Não salve a senha
-nem o hash no README ou no Git. Esse procedimento é para desenvolvimento local;
-as rotas da API ainda não aplicam autorização por papel.
+nem o hash no README ou no Git. Esse procedimento é para desenvolvimento local.
 
 ### Menu conforme o perfil
 
 - `comum`: propostas, classificação e gráficos.
-- `admin`: as opções do perfil comum, nova proposta e edição de propostas.
+- `admin`: as opções do perfil comum, criar, editar e excluir propostas.
 - `super_admin`: as opções de admin, usuários e configurações.
 
-Para conferir a lista de propostas, entre com qualquer perfil e abra
+Para conferir a lista de propostas, entre com uma conta cadastrada e abra
 `http://localhost:5173/propostas`. A API consulta a tabela `propostas`, ordena
 os registros pelo código e devolve JSON com o ID interno. O front percorre a
 resposta e formata os valores para a tabela; o prazo ausente da proposta D
 aparece como “Não informado”. Admins e super admins também veem a ação **Editar**.
-Esta rota ainda não exige autenticação.
 
-A classificação e a criação de propostas usam dados do banco. As páginas de
-gráficos, usuários e configurações ainda são indicativas. O front mostra “Sem
-permissão” quando o perfil não pode abrir uma rota, mas essa verificação é
-apenas visual: alterar o `localStorage` pode contorná-la. A API ainda não aplica
-permissões, inclusive nas rotas de propostas e classificação.
+A classificação, o gráfico inicial, as configurações, os usuários e o CRUD de
+propostas usam dados do banco. Os gráficos de custo e pessoas ainda serão
+adicionados. O front mostra “Sem permissão” quando o perfil não pode abrir uma
+rota; as rotas que já têm dados também são protegidas no servidor. Token
+ausente ou inválido recebe `401`, e um papel sem autorização recebe `403`.
 
 ### Aplicar o esquema num banco já inicializado
 
@@ -293,9 +381,44 @@ O PostgreSQL executa `database/init.sql` automaticamente apenas quando o volume
 docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/001_init.sql'
 ```
 
+### Testes Jest do front-end
+
+Os testes do front-end ficam em `web/tests` e rodam sem iniciar Docker ou
+conectar ao banco. O primeiro bloco testa a tela de gráficos; a chamada à API é
+simulada para os cenários controlados:
+
+- **Entrada:** uma resposta válida de classificação com 4 propostas aprovadas
+  e 3 eliminadas.
+- **Processamento:** a tela valida a resposta e conta os itens de cada lista.
+- **Saída:** aparecem as contagens e a descrição acessível do gráfico.
+- Também são testadas respostas inválidas e falhas na chamada à API, que devem
+  exibir uma mensagem de erro.
+
+No PowerShell, execute:
+
+```powershell
+Set-Location .\web
+npm test
+```
+
+O comando deve terminar com 1 suíte e 3 testes aprovados. Para compilar a
+interface separadamente, volte à pasta `web` e execute `npm run build`.
+
 ### Rodar
 
-Na pasta `sistema-propostas`, copie `.env.example` para `.env` e execute:
+Na pasta `sistema-propostas`, copie `.env.example` para `.env`. Gere um segredo
+aleatório para `JWT_SECRET` (mínimo de 32 bytes) no PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 48
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+Copie o valor gerado para a linha `JWT_SECRET=` do `.env`. Não compartilhe nem
+publique esse arquivo. Depois inicie os serviços:
 
 ```powershell
 docker compose up --build
@@ -314,4 +437,5 @@ docker compose down -v
 ```
 
 As credenciais de `.env.example` são apenas para desenvolvimento local; não
-use esses valores em produção. O arquivo `.env` é ignorado pelo Git.
+use esses valores em produção. O arquivo `.env` é ignorado pelo Git. A API
+recusa iniciar se `JWT_SECRET` estiver ausente ou tiver menos de 32 bytes.

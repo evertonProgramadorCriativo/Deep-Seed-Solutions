@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BrowserRouter,
   Link,
@@ -8,12 +14,17 @@ import {
 } from "react-router-dom";
 import Cadastro from "./Cadastro";
 import Classificacao from "./Classificacao";
+import Configuracoes from "./Configuracoes";
 import EditarProposta from "./EditarProposta";
 import ListaPropostas from "./ListaPropostas";
 import Login from "./Login";
 import NovaProposta from "./NovaProposta";
+import Usuarios from "./Usuarios";
 import "./App.css";
-import { ehUsuario, type Papel, type Usuario } from "./tipos";
+import { CHAVE_TOKEN } from "./api";
+import { ehUsuario, type Papel, type Sessao, type Usuario } from "./tipos";
+
+const Graficos = lazy(() => import("./Graficos"));
 
 const CHAVE_USUARIO = "usuario";
 const PAPEIS_TODOS: Papel[] = ["comum", "admin", "super_admin"];
@@ -64,14 +75,14 @@ function Inicio({ usuario, avisoSessao }: InicioProps) {
         <>
           <h1 id="titulo-inicio">Bem-vindo, {usuario.nome}.</h1>
           <p className="descricao">
-            Sua sessão de demonstração está guardada neste navegador.
+            Sua sessão fica guardada neste navegador.
           </p>
           <p className="papel-usuario">
             Seu perfil: <strong>{NOME_PAPEL[usuario.papel]}</strong>
           </p>
           <p className="aviso-sessao">
-            Esta sessão é apenas visual; as rotas ainda não são protegidas por
-            token.
+            Sua sessão usa um token de acesso para consultar as rotas protegidas
+            da API.
           </p>
         </>
       ) : (
@@ -176,13 +187,22 @@ function App() {
   useEffect(() => {
     try {
       const salvo = localStorage.getItem(CHAVE_USUARIO);
-      if (salvo === null) {
+      const token = localStorage.getItem(CHAVE_TOKEN);
+      if (salvo === null && token === null) {
+        return;
+      }
+
+      if (salvo === null || token === null || token.trim() === "") {
+        localStorage.removeItem(CHAVE_USUARIO);
+        localStorage.removeItem(CHAVE_TOKEN);
+        setAvisoSessao("Sua sessão precisa ser renovada. Entre novamente.");
         return;
       }
 
       const recuperado: unknown = JSON.parse(salvo);
       if (!ehUsuario(recuperado)) {
         localStorage.removeItem(CHAVE_USUARIO);
+        localStorage.removeItem(CHAVE_TOKEN);
         setAvisoSessao("Os dados salvos não são válidos. Entre novamente.");
         return;
       }
@@ -195,15 +215,26 @@ function App() {
     }
   }, []);
 
-  function entrar(usuarioLogado: Usuario) {
-    localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioLogado));
-    setUsuario(usuarioLogado);
+  function entrar(sessao: Sessao) {
+    localStorage.setItem(CHAVE_USUARIO, JSON.stringify(sessao.usuario));
+    localStorage.setItem(CHAVE_TOKEN, sessao.access_token);
+    setUsuario(sessao.usuario);
     setAvisoSessao(null);
   }
 
   function sair() {
     localStorage.removeItem(CHAVE_USUARIO);
+    localStorage.removeItem(CHAVE_TOKEN);
     setUsuario(null);
+  }
+
+  function atualizarUsuarioNaSessao(usuarioAtualizado: Usuario) {
+    if (usuario?.id !== usuarioAtualizado.id) {
+      return;
+    }
+
+    localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuarioAtualizado));
+    setUsuario(usuarioAtualizado);
   }
 
   return (
@@ -296,8 +327,18 @@ function App() {
                   carregandoSessao={carregandoSessao}
                   papeisPermitidos={PAPEIS_TODOS}
                   titulo="Gráficos"
-                  descricao="Aqui ficarão os gráficos do sistema."
-                />
+                  descricao="Compare os resultados das propostas."
+                >
+                  <Suspense
+                    fallback={
+                      <section className="boas-vindas" role="status">
+                        Carregando gráficos...
+                      </section>
+                    }
+                  >
+                    <Graficos />
+                  </Suspense>
+                </PaginaRestrita>
               }
             />
             <Route
@@ -336,8 +377,13 @@ function App() {
                   carregandoSessao={carregandoSessao}
                   papeisPermitidos={PAPEIS_SUPER_ADMIN}
                   titulo="Usuários"
-                  descricao="Aqui ficará a administração de usuários."
-                />
+                  descricao="Gerencie as contas e os papéis de acesso."
+                >
+                  <Usuarios
+                    usuarioIdAtual={usuario?.id ?? 0}
+                    aoAtualizarUsuario={atualizarUsuarioNaSessao}
+                  />
+                </PaginaRestrita>
               }
             />
             <Route
@@ -348,8 +394,10 @@ function App() {
                   carregandoSessao={carregandoSessao}
                   papeisPermitidos={PAPEIS_SUPER_ADMIN}
                   titulo="Configurações"
-                  descricao="Aqui ficará a configuração dos limites."
-                />
+                  descricao="Gerencie os limites usados na classificação."
+                >
+                  <Configuracoes />
+                </PaginaRestrita>
               }
             />
             <Route path="*" element={<PaginaNaoEncontrada />} />

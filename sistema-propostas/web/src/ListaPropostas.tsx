@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { buscarGet } from "./api";
-import { ehListaPropostas, type Proposta } from "./tiposProposta";
+import { buscarGet, enviarDelete } from "./api";
+import {
+  ehListaPropostas,
+  ehProposta,
+  type Proposta,
+} from "./tiposProposta";
 
 const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -16,6 +20,9 @@ function ListaPropostas({ podeEditar }: ListaPropostasProps) {
   const [propostas, setPropostas] = useState<Proposta[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroExclusao, setErroExclusao] = useState<string | null>(null);
+  const [sucessoExclusao, setSucessoExclusao] = useState<string | null>(null);
+  const [excluindoId, setExcluindoId] = useState<number | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -51,6 +58,41 @@ function ListaPropostas({ podeEditar }: ListaPropostasProps) {
     };
   }, []);
 
+  async function excluirProposta(proposta: Proposta) {
+    setExcluindoId(proposta.id);
+    setErroExclusao(null);
+    setSucessoExclusao(null);
+
+    try {
+      const resultado = await enviarDelete(`/propostas/${proposta.id}`);
+      if (!ehProposta(resultado) || resultado.id !== proposta.id) {
+        throw new Error("A resposta da API não contém os dados esperados.");
+      }
+
+      setPropostas((atuais) =>
+        atuais.filter((item) => item.id !== proposta.id),
+      );
+      setSucessoExclusao(`Proposta ${proposta.codigo} excluída.`);
+    } catch (falha) {
+      setErroExclusao(
+        falha instanceof Error
+          ? falha.message
+          : "Não foi possível excluir a proposta.",
+      );
+    } finally {
+      setExcluindoId(null);
+    }
+  }
+
+  function confirmarExclusao(proposta: Proposta) {
+    const confirmou = window.confirm(
+      `Deseja excluir a proposta ${proposta.codigo}? Esta ação não pode ser desfeita.`,
+    );
+    if (confirmou) {
+      void excluirProposta(proposta);
+    }
+  }
+
   return (
     <section className="cartao-propostas" aria-labelledby="titulo-propostas">
       <p className="sobretitulo">Área do sistema</p>
@@ -62,6 +104,16 @@ function ListaPropostas({ podeEditar }: ListaPropostasProps) {
       {erro && (
         <p className="mensagem erro" role="alert">
           {erro}
+        </p>
+      )}
+      {erroExclusao && (
+        <p className="mensagem erro" role="alert">
+          {erroExclusao}
+        </p>
+      )}
+      {sucessoExclusao && (
+        <p className="mensagem sucesso" role="status">
+          {sucessoExclusao}
         </p>
       )}
       {!carregando && !erro && propostas.length === 0 && (
@@ -105,6 +157,16 @@ function ListaPropostas({ podeEditar }: ListaPropostasProps) {
                       >
                         Editar
                       </Link>
+                      <button
+                        className="botao-acao-perigo"
+                        type="button"
+                        disabled={excluindoId !== null}
+                        onClick={() => confirmarExclusao(proposta)}
+                      >
+                        {excluindoId === proposta.id
+                          ? "Excluindo..."
+                          : "Excluir"}
+                      </button>
                     </td>
                   )}
                 </tr>
