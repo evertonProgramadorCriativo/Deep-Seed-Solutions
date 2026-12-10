@@ -70,6 +70,16 @@ class PropostaPublica(BaseModel):
     pessoas: int | None
 
 
+class ConfiguracaoPublica(BaseModel):
+    limite_custo: Decimal
+    limite_prazo: int
+
+
+class DadosConfiguracao(BaseModel):
+    limite_custo: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    limite_prazo: int = Field(ge=0)
+
+
 class CamposProposta(BaseModel):
     fornecedor: str = Field(min_length=1, max_length=200)
     custo_reais: Decimal | None = Field(
@@ -130,6 +140,65 @@ def verificar_saude():
         ) from erro
 
     return {"status": "ok funcional", "servico": "api", "banco": "conectado"}
+
+
+@app.get("/configuracoes", response_model=ConfiguracaoPublica)
+def buscar_configuracoes():
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT limite_custo, limite_prazo
+                    FROM configuracoes
+                    WHERE id = 1
+                    """
+                )
+                configuracao = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    if configuracao is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Configuração de limites não encontrada.",
+        )
+
+    return configuracao
+
+
+@app.put("/configuracoes", response_model=ConfiguracaoPublica)
+def atualizar_configuracoes(dados: DadosConfiguracao):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    UPDATE configuracoes
+                    SET limite_custo = %s,
+                        limite_prazo = %s
+                    WHERE id = 1
+                    RETURNING limite_custo, limite_prazo
+                    """,
+                    (dados.limite_custo, dados.limite_prazo),
+                )
+                configuracao = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    if configuracao is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Configuração de limites não encontrada.",
+        )
+
+    return configuracao
 
 
 @app.get("/propostas", response_model=list[PropostaPublica])
