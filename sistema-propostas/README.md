@@ -7,7 +7,7 @@ interface usa React e TypeScript.
 
 ### Entrada
 
-- A tela começa com texto fixo no componente `web/src/App.tsx`.
+- A página inicial mostra um resumo da classificação e atalhos conforme o perfil.
 - As credenciais do PostgreSQL vêm do arquivo local `.env`.
 - `database/init.sql` define as tabelas iniciais e os limites padrão.
 
@@ -384,13 +384,15 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d 
 ### Testes Jest do front-end
 
 Os testes do front-end ficam em `web/tests` e rodam sem iniciar Docker ou
-conectar ao banco. O primeiro bloco testa a tela de gráficos; a chamada à API é
-simulada para os cenários controlados:
+conectar ao banco. Os testes cobrem o resumo da página inicial e a tela de
+gráficos; as chamadas à API são simuladas para os cenários controlados:
 
 - **Entrada:** uma resposta válida de classificação com 4 propostas aprovadas
   e 3 eliminadas.
-- **Processamento:** a tela valida a resposta e conta os itens de cada lista.
-- **Saída:** aparecem as contagens e a descrição acessível do gráfico.
+- **Processamento:** a tela inicial valida e resume os dados; a tela de gráficos
+  conta os itens de cada lista.
+- **Saída:** aparecem os indicadores, os atalhos do perfil e a descrição
+  acessível do gráfico.
 - Também são testadas respostas inválidas e falhas na chamada à API, que devem
   exibir uma mensagem de erro.
 
@@ -401,7 +403,7 @@ Set-Location .\web
 npm test
 ```
 
-O comando deve terminar com 1 suíte e 3 testes aprovados. Para compilar a
+O comando deve terminar com 2 suítes e 4 testes aprovados. Para compilar a
 interface separadamente, volte à pasta `web` e execute `npm run build`.
 
 ### Rodar

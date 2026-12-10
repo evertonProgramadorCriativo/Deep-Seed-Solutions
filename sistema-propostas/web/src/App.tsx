@@ -21,8 +21,12 @@ import Login from "./Login";
 import NovaProposta from "./NovaProposta";
 import Usuarios from "./Usuarios";
 import "./App.css";
-import { CHAVE_TOKEN } from "./api";
+import { buscarGet, CHAVE_TOKEN } from "./api";
 import { ehUsuario, type Papel, type Sessao, type Usuario } from "./tipos";
+import {
+  ehResultadoClassificacao,
+  type ResultadoClassificacao,
+} from "./tiposClassificacao";
 
 const Graficos = lazy(() => import("./Graficos"));
 
@@ -68,44 +72,265 @@ type InicioProps = {
 };
 
 function Inicio({ usuario, avisoSessao }: InicioProps) {
+  const [resultado, setResultado] =
+    useState<ResultadoClassificacao | null>(null);
+  const [carregandoResumo, setCarregandoResumo] = useState(true);
+  const [erroResumo, setErroResumo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+
+    if (!usuario) {
+      setResultado(null);
+      setCarregandoResumo(false);
+      return () => {
+        ativo = false;
+      };
+    }
+
+    async function carregarResumo() {
+      setCarregandoResumo(true);
+      setErroResumo(null);
+
+      try {
+        const resposta = await buscarGet("/classificacao");
+        if (!ehResultadoClassificacao(resposta)) {
+          throw new Error("A resposta da API contém dados inválidos.");
+        }
+
+        if (ativo) {
+          setResultado(resposta);
+        }
+      } catch (falha) {
+        if (ativo) {
+          setErroResumo(
+            falha instanceof Error
+              ? falha.message
+              : "Não foi possível carregar o resumo.",
+          );
+        }
+      } finally {
+        if (ativo) {
+          setCarregandoResumo(false);
+        }
+      }
+    }
+
+    void carregarResumo();
+    return () => {
+      ativo = false;
+    };
+  }, [usuario]);
+
+  const totalPropostas = resultado
+    ? resultado.aprovadas.length + resultado.eliminadas.length
+    : 0;
+  const percentualAprovadas =
+    resultado && totalPropostas > 0
+      ? Math.round((resultado.aprovadas.length / totalPropostas) * 100)
+      : 0;
+  const percentualEliminadas =
+    totalPropostas > 0 ? 100 - percentualAprovadas : 0;
+
+  const cartoes = [
+    {
+      destino: "/propostas",
+      icone: "▤",
+      titulo: "Propostas",
+      descricao: "Consulte fornecedores, valores e prazos em um só lugar.",
+      acao: "Ver propostas",
+    },
+    {
+      destino: "/classificacao",
+      icone: "⇄",
+      titulo: "Classificação",
+      descricao: "Veja quais propostas atendem aos limites definidos.",
+      acao: "Conferir classificação",
+    },
+    {
+      destino: "/graficos",
+      icone: "▥",
+      titulo: "Gráficos",
+      descricao: "Compare os resultados e acompanhe os indicadores.",
+      acao: "Abrir gráficos",
+    },
+    ...(usuario && PAPEIS_ADMIN.includes(usuario.papel)
+      ? [
+          {
+            destino: "/propostas/nova",
+            icone: "+",
+            titulo: "Nova proposta",
+            descricao: "Cadastre uma proposta de fornecedor.",
+            acao: "Cadastrar proposta",
+          },
+        ]
+      : []),
+    ...(usuario?.papel === "super_admin"
+      ? [
+          {
+            destino: "/usuarios",
+            icone: "♙",
+            titulo: "Usuários",
+            descricao: "Consulte contas e gerencie os papéis de acesso.",
+            acao: "Gerenciar usuários",
+          },
+          {
+            destino: "/configuracoes",
+            icone: "⚙",
+            titulo: "Configurações",
+            descricao: "Ajuste os limites usados na classificação.",
+            acao: "Configurar limites",
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <section className="boas-vindas" aria-labelledby="titulo-inicio">
-      <p className="sobretitulo">Sistema de propostas</p>
-      {usuario ? (
-        <>
-          <h1 id="titulo-inicio">Bem-vindo, {usuario.nome}.</h1>
+    <div className="inicio-dashboard">
+      <section className="inicio-hero" aria-labelledby="titulo-inicio">
+        <div className="inicio-hero-conteudo">
+          <p className="sobretitulo">Sistema de propostas</p>
+          <h1 id="titulo-inicio">
+            {usuario
+              ? `Olá, ${usuario.nome}.`
+              : "Organize propostas. Decida com confiança."}
+          </h1>
           <p className="descricao">
-            Sua sessão fica guardada neste navegador.
+            Compare fornecedores, acompanhe resultados e mantenha tudo em um só
+            lugar.
           </p>
-          <p className="papel-usuario">
-            Seu perfil: <strong>{NOME_PAPEL[usuario.papel]}</strong>
-          </p>
-          <p className="aviso-sessao">
-            Sua sessão usa um token de acesso para consultar as rotas protegidas
-            da API.
-          </p>
-        </>
-      ) : (
-        <>
-          <h1 id="titulo-inicio">Organize propostas em um só lugar.</h1>
-          <p className="descricao">
-            Acompanhe fornecedores e encontre a melhor proposta para cada
-            necessidade.
-          </p>
-          <Link className="botao" to="/cadastro">
-            Criar uma conta
+          {usuario ? (
+            <div className="inicio-identidade">
+              <span className="papel-usuario">
+                Seu perfil: <strong>{NOME_PAPEL[usuario.papel]}</strong>
+              </span>
+              <span className="sessao-ativa">Sessão ativa</span>
+            </div>
+          ) : (
+            <div className="inicio-acoes">
+              <Link className="botao" to="/login">
+                Entrar
+              </Link>
+              <Link className="botao-secundario" to="/cadastro">
+                Criar uma conta
+              </Link>
+            </div>
+          )}
+          {usuario && (
+            <p className="inicio-nota-sessao">
+              Sua sessão fica guardada neste navegador e usa um token para
+              acessar as áreas protegidas.
+            </p>
+          )}
+          {avisoSessao && (
+            <p className="mensagem erro" role="alert">
+              {avisoSessao}
+            </p>
+          )}
+        </div>
+
+        <aside
+          className="inicio-resumo"
+          aria-labelledby="titulo-resumo-classificacao"
+          aria-busy={carregandoResumo}
+        >
+          <div className="inicio-resumo-cabecalho">
+            <div>
+              <p className="inicio-resumo-etiqueta">Visão geral</p>
+              <h2 id="titulo-resumo-classificacao">Classificação</h2>
+            </div>
+            <span className="inicio-resumo-icone" aria-hidden="true">
+              ✦
+            </span>
+          </div>
+          {!usuario ? (
+            <p className="inicio-resumo-mensagem">
+              Entre para consultar os resultados das propostas.
+            </p>
+          ) : carregandoResumo ? (
+            <p className="inicio-resumo-mensagem" role="status">
+              Carregando resumo...
+            </p>
+          ) : erroResumo ? (
+            <p className="inicio-resumo-erro" role="alert">
+              {erroResumo}
+            </p>
+          ) : resultado ? (
+            <>
+              <div className="inicio-metricas">
+                <div>
+                  <span className="inicio-metrica-ponto aprovada" />
+                  <span>Aprovadas</span>
+                  <strong>{resultado.aprovadas.length}</strong>
+                </div>
+                <div>
+                  <span className="inicio-metrica-ponto eliminada" />
+                  <span>Eliminadas</span>
+                  <strong>{resultado.eliminadas.length}</strong>
+                </div>
+              </div>
+              <div
+                className="inicio-barra-resumo"
+                role="img"
+                aria-label={`${percentualAprovadas}% aprovadas e ${percentualEliminadas}% eliminadas`}
+              >
+                <span
+                  className="inicio-barra-aprovadas"
+                  style={{ width: `${percentualAprovadas}%` }}
+                />
+                <span
+                  className="inicio-barra-eliminadas"
+                  style={{ width: `${percentualEliminadas}%` }}
+                />
+              </div>
+              <p className="inicio-resumo-total">
+                {totalPropostas} propostas analisadas
+              </p>
+            </>
+          ) : null}
+          <Link className="inicio-link-resumo" to="/graficos">
+            Ver análise completa <span aria-hidden="true">→</span>
           </Link>
-        </>
-      )}
-      {avisoSessao && (
-        <p className="mensagem erro" role="alert">
-          {avisoSessao}
-        </p>
-      )}
-      <a className="link-saude" href="http://localhost:3000/saude">
-        Conferir resposta da API
-      </a>
-    </section>
+        </aside>
+      </section>
+
+      <section className="inicio-atalhos" aria-labelledby="titulo-atalhos">
+        <div className="inicio-secao-cabecalho">
+          <div>
+            <p className="sobretitulo">Tudo o que você precisa</p>
+            <h2 id="titulo-atalhos">Acesse suas áreas</h2>
+          </div>
+          <span className="inicio-secao-dica">
+            {usuario ? "Atalhos do seu perfil" : "Conheça o sistema"}
+          </span>
+        </div>
+        <div className="inicio-grade-cartoes">
+          {cartoes.map((cartao, indice) => (
+            <Link
+              className="inicio-cartao"
+              key={cartao.destino}
+              to={cartao.destino}
+              style={{ animationDelay: `${indice * 70}ms` }}
+            >
+              <span className="inicio-cartao-icone" aria-hidden="true">
+                {cartao.icone}
+              </span>
+              <h3>{cartao.titulo}</h3>
+              <p>{cartao.descricao}</p>
+              {cartao.destino === "/graficos" && resultado && (
+                <span className="inicio-cartao-dados">
+                  {resultado.aprovadas.length} aprovadas ·{" "}
+                  {resultado.eliminadas.length} eliminadas
+                </span>
+              )}
+              <span className="inicio-cartao-link">
+                {cartao.acao} <span aria-hidden="true">→</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -240,9 +465,29 @@ function App() {
   return (
     <BrowserRouter>
       <div className="pagina">
+        <a className="pular-conteudo" href="#conteudo-principal">
+          Ir para o conteúdo
+        </a>
+        <div className="faixa-superior">
+          <div className="faixa-superior-conteudo">
+            <span>Gestão simples para decisões melhores</span>
+            <a href="http://localhost:3000/saude">
+              <span className="indicador-api" aria-hidden="true">
+                ↗
+              </span>
+              Ver status da API
+            </a>
+          </div>
+        </div>
         <header className="cabecalho">
-          <Link className="marca" to="/">
-            Propostas
+          <Link className="marca" to="/" aria-label="Propostas, página inicial">
+            <span className="marca-simbolo" aria-hidden="true">
+              P
+            </span>
+            <span className="marca-texto">
+              <strong>Propostas</strong>
+              <small>gestão inteligente</small>
+            </span>
           </Link>
           <nav aria-label="Navegação principal">
             {carregandoSessao ? (
@@ -262,7 +507,12 @@ function App() {
                   </Link>
                 ))}
                 <span className="texto-navegacao">Olá, {usuario.nome}</span>
-                <button className="botao-sair" type="button" onClick={sair}>
+                <button
+                  className="botao-sair"
+                  type="button"
+                  onClick={sair}
+                  aria-label="Sair da conta"
+                >
                   Sair
                 </button>
               </>
@@ -279,7 +529,7 @@ function App() {
           </nav>
         </header>
 
-        <main>
+        <main id="conteudo-principal">
           <Routes>
             <Route
               path="/"
@@ -405,7 +655,53 @@ function App() {
         </main>
 
         <footer className="rodape">
-          <p>Projeto de estudo · dados de demonstração</p>
+          <div className="rodape-conteudo">
+            <div className="rodape-marca">
+              <Link className="marca" to="/">
+                <span className="marca-simbolo" aria-hidden="true">
+                  P
+                </span>
+                <span className="marca-texto">
+                  <strong>Propostas</strong>
+                  <small>gestão inteligente</small>
+                </span>
+              </Link>
+              <p>
+                Compare propostas, acompanhe resultados e escolha com clareza.
+              </p>
+            </div>
+            <div className="rodape-grupo">
+              <h2>Atalhos</h2>
+              <Link to="/propostas">Propostas</Link>
+              <Link to="/classificacao">Classificação</Link>
+              <Link to="/graficos">Gráficos</Link>
+            </div>
+            {usuario && (
+              <div className="rodape-grupo">
+                <h2>Minha conta</h2>
+                {MENU_POR_PAPEL[usuario.papel]
+                  .filter((item) =>
+                    ["/propostas/nova", "/usuarios", "/configuracoes"].includes(
+                      item.destino,
+                    ),
+                  )
+                  .map((item) => (
+                    <Link key={item.destino} to={item.destino}>
+                      {item.texto}
+                    </Link>
+                  ))}
+              </div>
+            )}
+            <div className="rodape-grupo">
+              <h2>Ajuda</h2>
+              <a href="http://localhost:3000/saude">Status da API</a>
+              {!usuario && <Link to="/login">Entrar na conta</Link>}
+            </div>
+          </div>
+          <div className="rodape-final">
+            <span>Projeto de estudo · dados de demonstração</span>
+            <span>© {new Date().getFullYear()} Sistema de propostas</span>
+          </div>
         </footer>
       </div>
     </BrowserRouter>
