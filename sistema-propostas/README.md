@@ -29,6 +29,59 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 
 Com os serviços ativos, a resposta de saúde deve incluir `"banco": "conectado"`.
 
+### Testar as rotas no Postman
+
+Antes, inicie os serviços na pasta `sistema-propostas`:
+
+```powershell
+docker compose up -d
+```
+
+No Postman, crie uma requisição para cada rota:
+
+#### Conferir a API e o banco
+
+1. Selecione o método `GET`.
+2. Informe `http://localhost:3000/saude`.
+3. Clique em **Send**. Não é necessário enviar um body.
+
+Resposta esperada: `200 OK`, indicando que a API está conectada ao banco:
+
+```json
+{
+  "status": "ok funcional",
+  "servico": "api",
+  "banco": "conectado"
+}
+```
+
+#### Cadastrar um usuário
+
+1. Selecione o método `POST`.
+2. Informe `http://localhost:3000/cadastro`.
+3. Abra **Body**, selecione **raw** e escolha **JSON**.
+4. Envie dados de teste:
+
+```json
+{
+  "nome": "Pessoa de teste",
+  "email": "pessoa-teste-01@example.com",
+  "senha": "SenhaTeste123!"
+}
+```
+
+O Postman define `Content-Type: application/json` ao selecionar **JSON**.
+Clique em **Send**. A primeira tentativa deve retornar `201 Created` com o
+`id`, nome, e-mail e papel `comum`. A senha não aparece na resposta e é
+armazenada como hash. Cada cadastro bem-sucedido fica salvo no banco, então use
+um e-mail de teste novo ao repetir a tentativa.
+
+Respostas para conferir a validação:
+
+- Reenviar o mesmo e-mail: `409 Conflict` (já cadastrado).
+- Usar e-mail inválido ou senha com menos de 8 caracteres: `422` (dados inválidos).
+- Banco indisponível: `503 Service Unavailable`.
+
 ### Aplicar o esquema num banco já inicializado
 
 O PostgreSQL executa `database/init.sql` automaticamente apenas quando o volume

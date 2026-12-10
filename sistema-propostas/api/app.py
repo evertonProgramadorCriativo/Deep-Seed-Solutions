@@ -1,11 +1,41 @@
 import os
 
+import bcrypt
 import psycopg
-from fastapi import FastAPI
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException, status
+from psycopg.rows import dict_row
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 app = FastAPI(title="Sistema de propostas")
 DATABASE_URL = os.environ["DATABASE_URL"]
+
+
+class DadosCadastro(BaseModel):
+    nome: str = Field(min_length=1, max_length=200)
+    email: EmailStr = Field(max_length=320)
+    senha: str = Field(min_length=8)
+
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, valor: str) -> str:
+        nome = valor.strip()
+        if not nome:
+            raise ValueError("O nome não pode ficar vazio.")
+        return nome
+
+    @field_validator("senha")
+    @classmethod
+    def validar_tamanho_senha(cls, valor: str) -> str:
+        if len(valor.encode("utf-8")) > 72:
+            raise ValueError("A senha deve ter no máximo 72 bytes.")
+        return valor
+
+
+class UsuarioCriado(BaseModel):
+    id: int
+    nome: str
+    email: EmailStr
+    papel: str
 
 
 @app.get("/saude")
@@ -20,3 +50,38 @@ def verificar_saude():
         ) from erro
 
     return {"status": "ok funcional", "servico": "api", "banco": "conectado"}
+
+
+@app.post(
+    "/cadastro",
+    status_code=status.HTTP_201_CREATED,
+    response_model=UsuarioCriado,
+)
+def cadastrar_usuario(dados: DadosCadastro):
+    senha_hash = bcrypt.hashpw(
+        dados.senha.encode("utf-8"),
+        bcrypt.gensalt(),
+    ).decode("ascii")
+
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO usuarios (nome, email, senha_hash)
+                    VALUES (%s, %s, %s)
+                    RETURNING id, nome, email, papel
+                    """,
+                    (dados.nome, str(dados.email).lower(), senha_hash),
+                )
+                return cursor.fetchone()
+    except psycopg.errors.UniqueViolation as erro:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe um cadastro com esse e-mail.",
+        ) from erro
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
