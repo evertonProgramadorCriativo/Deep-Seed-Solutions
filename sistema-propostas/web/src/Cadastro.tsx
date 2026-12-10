@@ -1,51 +1,12 @@
 import { type FormEvent, useState } from "react";
-
-type UsuarioCriado = {
-  id: number;
-  nome: string;
-  email: string;
-  papel: string;
-};
-
-function ehUsuarioCriado(valor: unknown): valor is UsuarioCriado {
-  if (typeof valor !== "object" || valor === null) {
-    return false;
-  }
-
-  return (
-    "id" in valor &&
-    typeof valor.id === "number" &&
-    "nome" in valor &&
-    typeof valor.nome === "string" &&
-    "email" in valor &&
-    typeof valor.email === "string" &&
-    "papel" in valor &&
-    typeof valor.papel === "string"
-  );
-}
-
-function mensagemDeErro(resposta: unknown, status: number): string {
-  if (
-    typeof resposta === "object" &&
-    resposta !== null &&
-    "detail" in resposta
-  ) {
-    if (typeof resposta.detail === "string") {
-      return resposta.detail;
-    }
-
-    if (Array.isArray(resposta.detail)) {
-      return "Confira se o e-mail é válido e se a senha tem pelo menos 8 caracteres.";
-    }
-  }
-
-  return `Não foi possível concluir o cadastro (HTTP ${status}).`;
-}
+import { Link } from "react-router-dom";
+import { enviarPost } from "./api";
+import { ehUsuario, type Usuario } from "./tipos";
 
 function Cadastro() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [usuario, setUsuario] = useState<UsuarioCriado | null>(null);
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
 
   async function enviarCadastro(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -57,29 +18,13 @@ function Cadastro() {
     setUsuario(null);
 
     try {
-      const resposta = await fetch("http://localhost:3000/cadastro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nome: dados.get("nome"),
-          email: dados.get("email"),
-          senha: dados.get("senha"),
-        }),
+      const resultado = await enviarPost("/cadastro", {
+        nome: String(dados.get("nome") ?? ""),
+        email: String(dados.get("email") ?? ""),
+        senha: String(dados.get("senha") ?? ""),
       });
 
-      let resultado: unknown;
-      try {
-        resultado = await resposta.json();
-      } catch {
-        throw new Error("A API retornou uma resposta inválida.");
-      }
-
-      if (!resposta.ok) {
-        setErro(mensagemDeErro(resultado, resposta.status));
-        return;
-      }
-
-      if (!ehUsuarioCriado(resultado)) {
+      if (!ehUsuario(resultado)) {
         throw new Error("A resposta da API não contém os dados esperados.");
       }
 
@@ -153,6 +98,10 @@ function Cadastro() {
           Cadastro criado para {usuario.nome}. Seu papel é {usuario.papel}.
         </p>
       )}
+
+      <p className="alternativa-conta">
+        Já tem uma conta? <Link to="/login">Entrar</Link>
+      </p>
     </section>
   );
 }

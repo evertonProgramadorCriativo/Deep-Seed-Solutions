@@ -25,6 +25,7 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 
 - `http://localhost:5173`: tela inicial.
 - `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
+- `http://localhost:5173/login`: formulário conectado à rota `POST /login`.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
 - A porta `5432` fica disponível para o PostgreSQL.
 
@@ -107,6 +108,10 @@ usuário não existe ou que a senha está errada; a API não distingue os casos.
 Os dados de exemplo deste README não criam uma conta automaticamente. Se o
 cadastro retornar `409 Conflict`, escolha um e-mail novo ou use a senha da conta
 já existente. Esta rota ainda não emite token nem protege outras rotas.
+
+Após o login, o front guarda apenas os dados públicos do usuário no
+`localStorage` e mostra o nome na tela inicial. Isso é apenas uma demonstração:
+sem token, não protege a API nem comprova a identidade em outras requisições.
 
 ### Aplicar o esquema num banco já inicializado
 
