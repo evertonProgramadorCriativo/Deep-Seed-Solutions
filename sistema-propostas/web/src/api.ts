@@ -19,9 +19,7 @@ async function lerResposta(resposta: Response): Promise<unknown> {
       }
 
       if (Array.isArray(resultado.detail)) {
-        throw new Error(
-          "Confira se o e-mail é válido e se a senha tem pelo menos 8 caracteres.",
-        );
+        throw new Error("Confira os dados enviados e tente novamente.");
       }
     }
 
@@ -38,7 +36,7 @@ export async function buscarGet(rota: string): Promise<unknown> {
 
 export async function enviarPost(
   rota: string,
-  dados: Record<string, string>,
+  dados: Record<string, string | number | null>,
 ): Promise<unknown> {
   const resposta = await fetch(`${API_ORIGIN}${rota}`, {
     method: "POST",

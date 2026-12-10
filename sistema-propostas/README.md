@@ -27,6 +27,7 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 - `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
 - `http://localhost:5173/login`: formulário conectado à rota `POST /login`.
 - `http://localhost:5173/propostas`: lista carregada pela API a partir do PostgreSQL.
+- `http://localhost:5173/propostas/nova`: formulário conectado à rota `POST /propostas`.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
 - `http://localhost:3000/propostas`: lista de propostas em JSON.
 - A porta `5432` fica disponível para o PostgreSQL.
@@ -73,6 +74,29 @@ A página chama essa rota, mostra o estado de carregamento e então exibe os
 dados recebidos. Os registros A a G são inseridos pelo `database/init.sql`;
 para incluí-los num banco já existente, aplique o arquivo conforme a seção
 “Aplicar o esquema num banco já inicializado” abaixo.
+
+#### Cadastrar uma proposta
+
+1. Selecione o método `POST`.
+2. Informe `http://localhost:3000/propostas`.
+3. Em **Body** > **raw** > **JSON**, envie uma proposta com código ainda não usado:
+
+```json
+{
+  "codigo": "H",
+  "fornecedor": "Fornecedor 10",
+  "custo_reais": 2800.50,
+  "prazo_dias_uteis": 4,
+  "pessoas": 40
+}
+```
+
+Uma criação válida retorna `201 Created` com os dados gravados. Códigos
+duplicados retornam `409 Conflict`; valores negativos ou formatos inválidos
+retornam `422`. `custo_reais`, `prazo_dias_uteis` e `pessoas` podem ser `null`
+quando não foram informados. Para testar no front, entre com perfil admin ou
+super admin e abra `http://localhost:5173/propostas/nova`; após salvar, acesse
+“Ver propostas” para conferir o registro.
 
 #### Cadastrar um usuário
 
@@ -130,6 +154,70 @@ Após o login, o front guarda apenas os dados públicos do usuário no
 `localStorage` e mostra o nome na tela inicial. Isso é apenas uma demonstração:
 sem token, não protege a API nem comprova a identidade em outras requisições.
 
+### Contas locais para testar os perfis
+
+Estas contas de demonstração foram criadas na base local:
+
+| Perfil | E-mail | Senha no arquivo local `.env` |
+|---|---|---|
+| Admin | `admin.demo@example.com` | `DEMO_ADMIN_PASSWORD` |
+| Super admin | `superadmin.demo@example.com` | `DEMO_SUPERADMIN_PASSWORD` |
+
+Abra `sistema-propostas/.env` para consultar as senhas aleatórias. O `.env` é
+ignorado pelo Git; as senhas não são publicadas neste README. Use essas contas
+somente no ambiente local de demonstração.
+
+Se apagar o volume do banco com `docker compose down -v`, as contas também serão
+apagadas. Cadastre-as novamente pela rota `POST /cadastro`, consultando as
+senhas no `.env`, e então atribua os papéis no banco:
+
+```powershell
+docker compose exec -T db psql -U propostas -d propostas -c "UPDATE usuarios SET papel = CASE email WHEN 'admin.demo@example.com' THEN 'admin' WHEN 'superadmin.demo@example.com' THEN 'super_admin' END WHERE email IN ('admin.demo@example.com', 'superadmin.demo@example.com');"
+```
+
+#### Criar uma conta diretamente no banco
+
+O banco armazena `senha_hash`, nunca a senha em texto puro. Com os serviços
+iniciados, gere um hash bcrypt no container da API; o comando pede a senha sem
+exibi-la e imprime o hash:
+
+```powershell
+docker compose exec api python -c "import bcrypt, getpass; senha = getpass.getpass('Nova senha: '); print(bcrypt.hashpw(senha.encode('utf-8'), bcrypt.gensalt()).decode('ascii'))"
+```
+
+Abra uma sessão do PostgreSQL:
+
+```powershell
+docker compose exec db psql -U propostas -d propostas
+```
+
+No prompt `psql`, crie um admin substituindo `HASH_BCRYPT_GERADO` pelo hash
+impresso no passo anterior:
+
+```sql
+INSERT INTO usuarios (nome, email, senha_hash, papel)
+VALUES (
+    'Admin de demonstração',
+    'admin.novo@example.com',
+    'HASH_BCRYPT_GERADO',
+    'admin'
+);
+```
+
+Para criar um super admin diretamente, repita o `INSERT` com outro e-mail e
+troque o último valor (`'admin'`) por `'super_admin'`. Se a conta já existir
+como `comum`, não insira novamente: atualize somente o papel:
+
+```sql
+UPDATE usuarios
+SET papel = 'super_admin'
+WHERE email = 'admin.novo@example.com';
+```
+
+Use a senha que foi digitada no passo de geração para entrar. Não salve a senha
+nem o hash no README ou no Git. Esse procedimento é para desenvolvimento local;
+as rotas da API ainda não aplicam autorização por papel.
+
 ### Menu conforme o perfil
 
 - `comum`: propostas, classificação e gráficos.
@@ -145,7 +233,8 @@ informado”. Esta rota ainda não exige autenticação.
 As demais páginas dessas áreas ainda são indicativas. O front mostra “Sem
 permissão” quando o perfil não pode abrir uma rota, mas essa verificação é
 apenas visual: alterar o `localStorage` pode contorná-la. Não use como controle
-de segurança; a API ainda não aplica permissões.
+de segurança; a API ainda não aplica permissões, inclusive na criação de
+propostas.
 
 ### Aplicar o esquema num banco já inicializado
 

@@ -68,6 +68,39 @@ class PropostaPublica(BaseModel):
     pessoas: int | None
 
 
+class DadosProposta(BaseModel):
+    codigo: str = Field(min_length=1, max_length=50)
+    fornecedor: str = Field(min_length=1, max_length=200)
+    custo_reais: Decimal | None = Field(
+        default=None,
+        ge=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+    prazo_dias_uteis: int | None = Field(default=None, ge=0)
+    pessoas: int | None = Field(default=None, ge=0)
+
+    @field_validator("codigo")
+    @classmethod
+    def normalizar_codigo(cls, valor: str) -> str:
+        codigo = valor.strip().upper()
+        if not codigo:
+            raise ValueError("O código não pode ficar vazio.")
+        return codigo
+
+    @field_validator("fornecedor")
+    @classmethod
+    def validar_fornecedor(cls, valor: str) -> str:
+        fornecedor = valor.strip()
+        if not fornecedor:
+            raise ValueError("O fornecedor não pode ficar vazio.")
+        return fornecedor
+
+
+class PropostaCriada(PropostaPublica):
+    id: int
+
+
 @app.get("/saude")
 def verificar_saude():
     try:
@@ -96,6 +129,46 @@ def listar_propostas():
                     """
                 )
                 return cursor.fetchall()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+
+@app.post(
+    "/propostas",
+    status_code=status.HTTP_201_CREATED,
+    response_model=PropostaCriada,
+)
+def criar_proposta(dados: DadosProposta):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO propostas (
+                        codigo, fornecedor, custo_reais,
+                        prazo_dias_uteis, pessoas
+                    )
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING id, codigo, fornecedor, custo_reais,
+                              prazo_dias_uteis, pessoas
+                    """,
+                    (
+                        dados.codigo,
+                        dados.fornecedor,
+                        dados.custo_reais,
+                        dados.prazo_dias_uteis,
+                        dados.pessoas,
+                    ),
+                )
+                return cursor.fetchone()
+    except psycopg.errors.UniqueViolation as erro:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe uma proposta com esse código.",
+        ) from erro
     except psycopg.OperationalError as erro:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

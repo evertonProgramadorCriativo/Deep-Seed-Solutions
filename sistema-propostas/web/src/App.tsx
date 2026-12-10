@@ -9,6 +9,7 @@ import {
 import Cadastro from "./Cadastro";
 import ListaPropostas from "./ListaPropostas";
 import Login from "./Login";
+import NovaProposta from "./NovaProposta";
 import "./App.css";
 import { ehUsuario, type Papel, type Usuario } from "./tipos";
 
@@ -300,7 +301,9 @@ function App() {
                   papeisPermitidos={PAPEIS_ADMIN}
                   titulo="Nova proposta"
                   descricao="Aqui ficará o formulário para cadastrar propostas."
-                />
+                >
+                  <NovaProposta />
+                </PaginaRestrita>
               }
             />
             <Route
