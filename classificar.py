@@ -99,15 +99,4 @@ def main():
     aprovadas, eliminadas = separar(propostas)
     aprovadas = ordenar(aprovadas)
     imprimir(aprovadas, eliminadas)
-    propostas = carregar_propostas()
-    aprovadas, eliminadas = separar(propostas)
-    aprovadas = ordenar(aprovadas)
-
-    print("Aprovadas:")
-    for proposta in aprovadas:
-        print(" ", proposta["id"], proposta["pessoas"], proposta["custo_reais"])
-
-    print("Eliminadas:")
-    for item in eliminadas:
-        print(" ", item["proposta"]["id"], item["motivos"])
 main()
