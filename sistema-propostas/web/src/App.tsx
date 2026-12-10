@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   BrowserRouter,
   Link,
@@ -7,6 +7,7 @@ import {
   Routes,
 } from "react-router-dom";
 import Cadastro from "./Cadastro";
+import ListaPropostas from "./ListaPropostas";
 import Login from "./Login";
 import "./App.css";
 import { ehUsuario, type Papel, type Usuario } from "./tipos";
@@ -100,6 +101,7 @@ type PaginaRestritaProps = {
   papeisPermitidos: Papel[];
   titulo: string;
   descricao: string;
+  children?: ReactNode;
 };
 
 function PaginaRestrita({
@@ -108,6 +110,7 @@ function PaginaRestrita({
   papeisPermitidos,
   titulo,
   descricao,
+  children,
 }: PaginaRestritaProps) {
   if (carregandoSessao) {
     return (
@@ -134,6 +137,10 @@ function PaginaRestrita({
         </Link>
       </section>
     );
+  }
+
+  if (children) {
+    return children;
   }
 
   return (
@@ -255,7 +262,9 @@ function App() {
                   papeisPermitidos={PAPEIS_TODOS}
                   titulo="Propostas"
                   descricao="Aqui ficará a lista de propostas."
-                />
+                >
+                  <ListaPropostas />
+                </PaginaRestrita>
               }
             />
             <Route

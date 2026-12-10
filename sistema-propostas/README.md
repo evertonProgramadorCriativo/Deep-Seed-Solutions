@@ -26,6 +26,7 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 - `http://localhost:5173`: tela inicial.
 - `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
 - `http://localhost:5173/login`: formulário conectado à rota `POST /login`.
+- `http://localhost:5173/propostas`: lista de demonstração com dados escritos no front-end.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
 - A porta `5432` fica disponível para o PostgreSQL.
 
@@ -119,10 +120,17 @@ sem token, não protege a API nem comprova a identidade em outras requisições.
 - `admin`: as opções do perfil comum e nova proposta.
 - `super_admin`: as opções de admin, usuários e configurações.
 
-As páginas dessas áreas ainda são indicativas. O front mostra “Sem permissão”
-quando o perfil não pode abrir uma rota, mas essa verificação é apenas visual:
-alterar o `localStorage` pode contorná-la. Não use como controle de segurança;
-a API ainda não aplica permissões.
+Para conferir a lista, entre com qualquer perfil e abra
+`http://localhost:5173/propostas`. A página mostra sete registros de exemplo
+(A a G), com custo, prazo e quantidade de pessoas. O componente percorre a
+lista fixa no front-end e formata os valores para a tabela; não faz chamada à
+API nem ao banco nesta etapa. O prazo ausente da proposta D aparece como “Não
+informado”.
+
+As demais páginas dessas áreas ainda são indicativas. O front mostra “Sem
+permissão” quando o perfil não pode abrir uma rota, mas essa verificação é
+apenas visual: alterar o `localStorage` pode contorná-la. Não use como controle
+de segurança; a API ainda não aplica permissões.
 
 ### Aplicar o esquema num banco já inicializado
 

@@ -107,6 +107,61 @@ main {
   box-shadow: 0 1.5rem 4rem #172b4d12;
 }
 
+.cartao-propostas {
+  width: min(100%, 900px);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid #e3eaf3;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem #172b4d12;
+}
+
+.cartao-propostas h1 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+.tabela-propostas-wrapper {
+  overflow-x: auto;
+  margin-top: 1.5rem;
+  border: 1px solid #e3eaf3;
+  border-radius: 0.65rem;
+}
+
+.tabela-propostas {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tabela-propostas caption {
+  padding: 1rem;
+  color: #52647d;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.tabela-propostas th,
+.tabela-propostas td {
+  padding: 0.85rem 1rem;
+  border-top: 1px solid #e3eaf3;
+}
+
+.tabela-propostas thead th {
+  background: #f3f6fb;
+  color: #52647d;
+  font-size: 0.85rem;
+}
+
+.tabela-propostas tbody th {
+  color: #176b58;
+}
+
+.cartao-propostas .aviso-sessao {
+  margin-bottom: 0;
+}
+
 .sobretitulo {
   color: #176b58;
   font-size: 0.85rem;
