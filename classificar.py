@@ -46,17 +46,35 @@ def motivos_de_exclusao(proposta):
 
     return motivos    
 
+# separar as propostas em aprovadas e eliminadas
+def separar(propostas):
+    aprovadas = []
+    eliminadas = []
 
+    # lendo todas as propostas, separando as aprovadas das eliminadas
+    for proposta in propostas:
+        motivos = motivos_de_exclusao(proposta)
+
+        if not motivos:
+            aprovadas.append(proposta)
+        else:
+            eliminadas.append({"proposta": proposta, "motivos": motivos})
+
+    return aprovadas, eliminadas
 
 def main():
-    # carregar as propostas do arquivo JSON
     propostas = carregar_propostas()
+    # separar as propostas em aprovadas e eliminadas , são duas listas Arrays
+    aprovadas, eliminadas = separar(propostas)
     print(" ")
-    print(f"{len(propostas)} propostas lidas")
+    print("Aprovadas:")
     print(" ")
-    # imprimir as propostas em forma de tabela
-    for proposta in propostas:
-        print(proposta["id"], motivos_de_exclusao(proposta))
-      
+    # listar as propostas aprovadas
+    for proposta in aprovadas:
+        print(" ", proposta["id"])
+
+    print("Eliminadas:")
     print(" ")
+    for item in eliminadas:
+        print(" ", item["proposta"]["id"], item["motivos"])
 main()
