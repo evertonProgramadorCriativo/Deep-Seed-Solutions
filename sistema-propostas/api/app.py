@@ -3,10 +3,17 @@ import os
 import bcrypt
 import psycopg
 from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from psycopg.rows import dict_row
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 app = FastAPI(title="Sistema de propostas")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 DATABASE_URL = os.environ["DATABASE_URL"]
 
 

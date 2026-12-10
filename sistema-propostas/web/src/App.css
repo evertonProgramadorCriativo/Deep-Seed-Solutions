@@ -37,8 +37,20 @@ body {
 
 .marca {
   margin: 0;
+  color: inherit;
   font-size: 1.1rem;
   font-weight: 750;
+  text-decoration: none;
+}
+
+.link-navegacao {
+  color: #176b58;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.link-navegacao:hover {
+  text-decoration: underline;
 }
 
 main {
@@ -92,6 +104,97 @@ h1 {
 
 .link-saude:hover {
   background: #10513f;
+}
+
+.cartao-cadastro {
+  width: min(100%, 520px);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid #e3eaf3;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem #172b4d12;
+}
+
+.cartao-cadastro h1 {
+  max-width: none;
+  margin-bottom: 0.75rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+.formulario {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+
+.formulario label {
+  margin-top: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.formulario input {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #bdc9d8;
+  border-radius: 0.5rem;
+  color: inherit;
+  font: inherit;
+}
+
+.formulario input:focus {
+  border-color: #176b58;
+  outline: 3px solid #176b5830;
+}
+
+.ajuda-campo {
+  margin: 0;
+  color: #52647d;
+  font-size: 0.85rem;
+}
+
+.botao {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+  padding: 0.8rem 1.1rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: #176b58;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.botao:hover:not(:disabled) {
+  background: #10513f;
+}
+
+.botao:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.mensagem {
+  margin: 1rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+  line-height: 1.5;
+}
+
+.erro {
+  background: #fff0ef;
+  color: #8c241b;
+}
+
+.sucesso {
+  background: #eaf6ef;
+  color: #176b42;
 }
 
 .rodape {

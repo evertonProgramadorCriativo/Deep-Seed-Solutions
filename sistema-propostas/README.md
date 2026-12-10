@@ -24,6 +24,7 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 ### Saída
 
 - `http://localhost:5173`: tela inicial.
+- `http://localhost:5173/cadastro`: formulário conectado à rota `POST /cadastro`.
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
 - A porta `5432` fica disponível para o PostgreSQL.
 
