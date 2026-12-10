@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Literal
 
 import bcrypt
 import jwt
@@ -94,6 +95,10 @@ class ConfiguracaoPublica(BaseModel):
 class DadosConfiguracao(BaseModel):
     limite_custo: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     limite_prazo: int = Field(ge=0)
+
+
+class DadosPapel(BaseModel):
+    papel: Literal["comum", "admin", "super_admin"]
 
 
 class CamposProposta(BaseModel):
@@ -303,6 +308,89 @@ def atualizar_configuracoes(
         )
 
     return configuracao
+
+
+@app.get("/usuarios", response_model=list[UsuarioCriado])
+def listar_usuarios(
+    _usuario: UsuarioCriado = Depends(exigir_super_admin),
+):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, nome, email, papel
+                    FROM usuarios
+                    ORDER BY nome, email
+                    """
+                )
+                return cursor.fetchall()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+
+@app.put("/usuarios/{usuario_id}/papel", response_model=UsuarioCriado)
+def atualizar_papel_usuario(
+    usuario_id: int,
+    dados: DadosPapel,
+    _usuario: UsuarioCriado = Depends(exigir_super_admin),
+):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, papel
+                    FROM usuarios
+                    ORDER BY id
+                    FOR UPDATE
+                    """
+                )
+                usuarios = cursor.fetchall()
+                usuario = next(
+                    (item for item in usuarios if item["id"] == usuario_id),
+                    None,
+                )
+
+                if usuario is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail="Usuário não encontrado.",
+                    )
+
+                total_super_admins = sum(
+                    item["papel"] == "super_admin" for item in usuarios
+                )
+                if (
+                    usuario["papel"] == "super_admin"
+                    and dados.papel != "super_admin"
+                    and total_super_admins == 1
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Não é possível rebaixar o último super admin.",
+                    )
+
+                cursor.execute(
+                    """
+                    UPDATE usuarios
+                    SET papel = %s
+                    WHERE id = %s
+                    RETURNING id, nome, email, papel
+                    """,
+                    (dados.papel, usuario_id),
+                )
+                usuario_atualizado = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    return usuario_atualizado
 
 
 @app.get("/propostas", response_model=list[PropostaPublica])
