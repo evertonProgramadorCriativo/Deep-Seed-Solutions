@@ -29,6 +29,7 @@ A API acessa o banco pelo nome do serviço `db`, dentro da rede do Docker.
 - `http://localhost:5173/propostas`: lista carregada pela API a partir do PostgreSQL.
 - `http://localhost:5173/classificacao`: classificação das propostas do PostgreSQL.
 - `http://localhost:5173/propostas/nova`: formulário conectado à rota `POST /propostas`.
+- `http://localhost:5173/propostas/1/editar`: formulário de edição de proposta (troque `1` pelo ID exibido pela API).
 - `http://localhost:3000/saude`: resposta JSON da API e estado do banco.
 - `http://localhost:3000/propostas`: lista de propostas em JSON.
 - `http://localhost:3000/classificacao`: fila de aprovadas, eliminadas e motivos em JSON.
@@ -69,7 +70,9 @@ Resposta esperada: `200 OK`, indicando que a API está conectada ao banco:
 3. Clique em **Send**. Não é necessário enviar um body.
 
 Resposta esperada: `200 OK` com as propostas do banco, ordenadas pelo código.
-Se nenhuma proposta estiver cadastrada, a resposta será uma lista vazia (`[]`).
+Cada item inclui o `id` interno do banco, além do código e dos dados da
+proposta. Use esse `id` nas rotas de consulta e edição. Se nenhuma proposta
+estiver cadastrada, a resposta será uma lista vazia (`[]`).
 
 Na interface, entre com qualquer perfil e abra `http://localhost:5173/propostas`.
 A página chama essa rota, mostra o estado de carregamento e então exibe os
@@ -114,6 +117,33 @@ retornam `422`. `custo_reais`, `prazo_dias_uteis` e `pessoas` podem ser `null`
 quando não foram informados. Para testar no front, entre com perfil admin ou
 super admin e abra `http://localhost:5173/propostas/nova`; após salvar, acesse
 “Ver propostas” para conferir o registro.
+
+#### Consultar e editar uma proposta
+
+Use o `id` retornado por `GET /propostas` ou `POST /propostas`:
+
+1. Para consultar uma proposta, selecione `GET` e informe
+   `http://localhost:3000/propostas/1`.
+2. Para editar, selecione `PUT` e informe
+   `http://localhost:3000/propostas/1`.
+3. Em **Body** > **raw** > **JSON**, envie o fornecedor e os valores
+   numéricos atualizados (o código não é alterado; campos numéricos omitidos
+   serão salvos como `null`):
+
+```json
+{
+  "fornecedor": "Fornecedor atualizado",
+  "custo_reais": 2750.50,
+  "prazo_dias_uteis": 4,
+  "pessoas": 42
+}
+```
+
+Uma consulta ou atualização válida retorna `200 OK` com os dados atuais. Um ID
+que não existe retorna `404 Not Found`; valores negativos ou formatos inválidos
+retornam `422`. No front, entre com perfil admin ou super admin e use **Editar**
+na linha da proposta em `/propostas`. A página carrega os dados, permite alterar
+os campos e mantém o código somente para leitura.
 
 #### Cadastrar um usuário
 
@@ -238,14 +268,15 @@ as rotas da API ainda não aplicam autorização por papel.
 ### Menu conforme o perfil
 
 - `comum`: propostas, classificação e gráficos.
-- `admin`: as opções do perfil comum e nova proposta.
+- `admin`: as opções do perfil comum, nova proposta e edição de propostas.
 - `super_admin`: as opções de admin, usuários e configurações.
 
 Para conferir a lista de propostas, entre com qualquer perfil e abra
 `http://localhost:5173/propostas`. A API consulta a tabela `propostas`, ordena
-os registros pelo código e devolve JSON. O front percorre a resposta e formata
-os valores para a tabela; o prazo ausente da proposta D aparece como “Não
-informado”. Esta rota ainda não exige autenticação.
+os registros pelo código e devolve JSON com o ID interno. O front percorre a
+resposta e formata os valores para a tabela; o prazo ausente da proposta D
+aparece como “Não informado”. Admins e super admins também veem a ação **Editar**.
+Esta rota ainda não exige autenticação.
 
 A classificação e a criação de propostas usam dados do banco. As páginas de
 gráficos, usuários e configurações ainda são indicativas. O front mostra “Sem

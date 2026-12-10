@@ -45,3 +45,15 @@ export async function enviarPost(
   });
   return lerResposta(resposta);
 }
+
+export async function enviarPut(
+  rota: string,
+  dados: Record<string, string | number | null>,
+): Promise<unknown> {
+  const resposta = await fetch(`${API_ORIGIN}${rota}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dados),
+  });
+  return lerResposta(resposta);
+}

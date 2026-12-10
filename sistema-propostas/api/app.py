@@ -13,7 +13,7 @@ app = FastAPI(title="Sistema de propostas")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Content-Type"],
 )
 DATABASE_URL = os.environ["DATABASE_URL"]
@@ -62,6 +62,7 @@ class UsuarioCriado(BaseModel):
 
 
 class PropostaPublica(BaseModel):
+    id: int
     codigo: str
     fornecedor: str
     custo_reais: Decimal | None
@@ -69,8 +70,7 @@ class PropostaPublica(BaseModel):
     pessoas: int | None
 
 
-class DadosProposta(BaseModel):
-    codigo: str = Field(min_length=1, max_length=50)
+class CamposProposta(BaseModel):
     fornecedor: str = Field(min_length=1, max_length=200)
     custo_reais: Decimal | None = Field(
         default=None,
@@ -81,14 +81,6 @@ class DadosProposta(BaseModel):
     prazo_dias_uteis: int | None = Field(default=None, ge=0)
     pessoas: int | None = Field(default=None, ge=0)
 
-    @field_validator("codigo")
-    @classmethod
-    def normalizar_codigo(cls, valor: str) -> str:
-        codigo = valor.strip().upper()
-        if not codigo:
-            raise ValueError("O código não pode ficar vazio.")
-        return codigo
-
     @field_validator("fornecedor")
     @classmethod
     def validar_fornecedor(cls, valor: str) -> str:
@@ -98,8 +90,20 @@ class DadosProposta(BaseModel):
         return fornecedor
 
 
-class PropostaCriada(PropostaPublica):
-    id: int
+class DadosProposta(CamposProposta):
+    codigo: str = Field(min_length=1, max_length=50)
+
+    @field_validator("codigo")
+    @classmethod
+    def normalizar_codigo(cls, valor: str) -> str:
+        codigo = valor.strip().upper()
+        if not codigo:
+            raise ValueError("O código não pode ficar vazio.")
+        return codigo
+
+
+class DadosEdicaoProposta(CamposProposta):
+    pass
 
 
 class PropostaEliminada(BaseModel):
@@ -135,7 +139,7 @@ def listar_propostas():
             with conexao.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(
                     """
-                    SELECT codigo, fornecedor, custo_reais,
+                    SELECT id, codigo, fornecedor, custo_reais,
                            prazo_dias_uteis, pessoas
                     FROM propostas
                     ORDER BY codigo
@@ -147,6 +151,76 @@ def listar_propostas():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Banco de dados indisponível.",
         ) from erro
+
+
+@app.get("/propostas/{proposta_id}", response_model=PropostaPublica)
+def buscar_proposta(proposta_id: int):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, codigo, fornecedor, custo_reais,
+                           prazo_dias_uteis, pessoas
+                    FROM propostas
+                    WHERE id = %s
+                    """,
+                    (proposta_id,),
+                )
+                proposta = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    if proposta is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Proposta não encontrada.",
+        )
+
+    return proposta
+
+
+@app.put("/propostas/{proposta_id}", response_model=PropostaPublica)
+def atualizar_proposta(proposta_id: int, dados: DadosEdicaoProposta):
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    UPDATE propostas
+                    SET fornecedor = %s,
+                        custo_reais = %s,
+                        prazo_dias_uteis = %s,
+                        pessoas = %s
+                    WHERE id = %s
+                    RETURNING id, codigo, fornecedor, custo_reais,
+                              prazo_dias_uteis, pessoas
+                    """,
+                    (
+                        dados.fornecedor,
+                        dados.custo_reais,
+                        dados.prazo_dias_uteis,
+                        dados.pessoas,
+                        proposta_id,
+                    ),
+                )
+                proposta = cursor.fetchone()
+    except psycopg.OperationalError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from erro
+
+    if proposta is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Proposta não encontrada.",
+        )
+
+    return proposta
 
 
 @app.get("/classificacao", response_model=ResultadoClassificacao)
@@ -170,7 +244,7 @@ def classificar_propostas():
 
                 cursor.execute(
                     """
-                    SELECT codigo, fornecedor, custo_reais,
+                    SELECT id, codigo, fornecedor, custo_reais,
                            prazo_dias_uteis, pessoas
                     FROM propostas
                     ORDER BY codigo
@@ -186,6 +260,7 @@ def classificar_propostas():
     propostas = [
         {
             "id": registro["codigo"],
+            "proposta_id": registro["id"],
             "fornecedor": registro["fornecedor"],
             "custo_reais": registro["custo_reais"],
             "prazo_dias_uteis": registro["prazo_dias_uteis"],
@@ -202,6 +277,7 @@ def classificar_propostas():
 
     def serializar_proposta(proposta):
         return {
+            "id": proposta["proposta_id"],
             "codigo": proposta["id"],
             "fornecedor": proposta["fornecedor"],
             "custo_reais": proposta["custo_reais"],
@@ -226,7 +302,7 @@ def classificar_propostas():
 @app.post(
     "/propostas",
     status_code=status.HTTP_201_CREATED,
-    response_model=PropostaCriada,
+    response_model=PropostaPublica,
 )
 def criar_proposta(dados: DadosProposta):
     try:

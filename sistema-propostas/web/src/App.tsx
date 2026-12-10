@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import Cadastro from "./Cadastro";
 import Classificacao from "./Classificacao";
+import EditarProposta from "./EditarProposta";
 import ListaPropostas from "./ListaPropostas";
 import Login from "./Login";
 import NovaProposta from "./NovaProposta";
@@ -265,7 +266,11 @@ function App() {
                   titulo="Propostas"
                   descricao="Aqui ficará a lista de propostas."
                 >
-                  <ListaPropostas />
+                  <ListaPropostas
+                    podeEditar={
+                      usuario !== null && PAPEIS_ADMIN.includes(usuario.papel)
+                    }
+                  />
                 </PaginaRestrita>
               }
             />
@@ -306,6 +311,20 @@ function App() {
                   descricao="Aqui ficará o formulário para cadastrar propostas."
                 >
                   <NovaProposta />
+                </PaginaRestrita>
+              }
+            />
+            <Route
+              path="/propostas/:propostaId/editar"
+              element={
+                <PaginaRestrita
+                  usuario={usuario}
+                  carregandoSessao={carregandoSessao}
+                  papeisPermitidos={PAPEIS_ADMIN}
+                  titulo="Editar proposta"
+                  descricao="Altere os dados de uma proposta existente."
+                >
+                  <EditarProposta />
                 </PaginaRestrita>
               }
             />
