@@ -73,7 +73,32 @@ def ordenar(aprovadas):
         aprovadas,
         key=lambda p: (-p["pessoas"], p["custo_reais"], p["id"]),
     )
+
+def imprimir(aprovadas, eliminadas):
+    #  fila das aprovadas
+    print("Propostas aprovadas (em ordem):")
+    for posicao, proposta in enumerate(aprovadas, start=1):
+        print(
+            f"{posicao}. {proposta['id']} | "
+            f"custo: R$ {proposta['custo_reais']} | "
+            f"prazo: {proposta['prazo_dias_uteis']} dias úteis | "
+            f"pessoas: {proposta['pessoas']}"
+        )
+
+    print()
+
+    # Filas eliminadas com o motivo
+    print("Propostas fora:")
+    for item in eliminadas:
+        proposta = item["proposta"]
+        texto_motivos = "; ".join(item["motivos"])
+        print(f"{proposta['id']} | {texto_motivos}")
+
 def main():
+    propostas = carregar_propostas()
+    aprovadas, eliminadas = separar(propostas)
+    aprovadas = ordenar(aprovadas)
+    imprimir(aprovadas, eliminadas)
     propostas = carregar_propostas()
     aprovadas, eliminadas = separar(propostas)
     aprovadas = ordenar(aprovadas)
